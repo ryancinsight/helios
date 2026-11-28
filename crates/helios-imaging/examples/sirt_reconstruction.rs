@@ -112,11 +112,12 @@ fn main() {
         .map(|d| Length::from_unit::<Millimeter>((d as f64 - n_detectors as f64 / 2.0) * voxel_mm))
         .collect();
 
-    let sinogram = parallel_beam_radon(&phantom, &angles, &offsets, source, step);
+    let sinogram = parallel_beam_radon(&phantom, &angles, &offsets, source, step)
+        .expect("valid acquisition geometry");
     println!("Sinogram acquired: {n_angles} angles × {n_detectors} detectors");
 
     // ── 3. FBP baseline reconstruction ────────────────────────────────────────
-    let fbp = filtered_back_projection(&sinogram, &grid);
+    let fbp = filtered_back_projection(&sinogram, &grid).expect("valid acquisition geometry");
     let fbp_rmse = rmse(&phantom, &fbp);
     println!("\nFBP (1 pass, analytic):");
     println!(
@@ -128,7 +129,8 @@ fn main() {
     let iterations = 10;
     let relaxation = 1.0_f64;
 
-    let sirt = sirt_reconstruction(&sinogram, &grid, source, step, iterations, relaxation);
+    let sirt = sirt_reconstruction(&sinogram, &grid, source, step, iterations, relaxation)
+        .expect("valid acquisition geometry");
     let sirt_rmse = rmse(&phantom, &sirt);
     println!("\nSIRT ({iterations} iterations, λ={relaxation}):");
     println!(

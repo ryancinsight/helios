@@ -41,7 +41,7 @@ use tyche_core::{Seed, SplitMix64, StandardNormal};
 ///
 /// Returns [`TransportError`] if a sinogram reading is a negative or non-finite
 /// optical depth.
-pub fn add_quantum_noise<T: GeometryScalar>(
+pub fn add_quantum_noise<T: GeometryScalar + eunomia::UnitScalar>(
     sinogram: &Sinogram<T>,
     photons_per_ray: f64,
     seed: u64,

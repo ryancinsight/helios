@@ -88,7 +88,8 @@ fn main() {
         &offsets,
         Length::from_unit::<Millimeter>(200.0),
         Length::from_unit::<Millimeter>(SPACING),
-    );
+    )
+    .expect("valid acquisition geometry");
     println!(
         "Sinogram dimensions: {} angles × {} offsets",
         angles.len(),
