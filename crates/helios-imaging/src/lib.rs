@@ -13,6 +13,7 @@
 
 mod backproject;
 mod fbp;
+mod geometry;
 mod noise;
 mod radon;
 mod ramp;

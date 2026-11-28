@@ -116,11 +116,12 @@ fn shared_mu_drives_imaging_and_delivery_end_to_end() {
         &offsets,
         Length::from_unit::<Millimeter>(400.0),
         Length::from_unit::<Millimeter>(0.5),
-    );
+    )
+    .expect("valid acquisition geometry");
     let spacing = [Length::from_unit::<Millimeter>(SPACING); 3];
     let recon_grid =
         VoxelGrid::axis_aligned([NX, NX, 1], spacing, Point3::new(0.0, 0.0, 0.0)).unwrap();
-    let recon = filtered_back_projection(&sino, &recon_grid);
+    let recon = filtered_back_projection(&sino, &recon_grid).expect("valid acquisition geometry");
     // Water ROI (well inside the cylinder, outside the insert; r ≈ 10–16 mm).
     let water = roi_statistics(&recon, [20, 14, 0], [23, 17, 1]);
     assert!(

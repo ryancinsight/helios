@@ -80,7 +80,8 @@ fn main() {
         &offsets,
         Length::from_unit::<Millimeter>(400.0),
         Length::from_unit::<Millimeter>(0.25),
-    );
+    )
+    .expect("valid acquisition geometry");
 
     // Reconstruction grid: 41×41×1 at 2 mm.
     let recon_grid = VoxelGrid::axis_aligned(
@@ -91,7 +92,7 @@ fn main() {
     .expect("valid reconstruction grid");
 
     println!("Running FBP reconstruction  (41×41×1 at 2 mm)");
-    let recon = filtered_back_projection(&sino, &recon_grid);
+    let recon = filtered_back_projection(&sino, &recon_grid).expect("valid acquisition geometry");
 
     // --- centre voxel ---
     let centre_mu = recon.get(20, 20, 0).expect("centre voxel in range");

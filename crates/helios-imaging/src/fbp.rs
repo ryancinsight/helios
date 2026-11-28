@@ -2,12 +2,12 @@
 //!
 //! Inverts the [`Sinogram`] Radon transform: each projection is convolved with
 //! the Ram-Lak ramp filter, then back-projected across all angles onto the
-//! reconstruction grid. Detector offsets and the ramp are handled in **cm** to
+//! reconstruction grid. Detector pitch is converted to **cm** for the ramp to
 //! match the projector's cm line integral, so the reconstruction recovers the
 //! linear attenuation `μ` (cm⁻¹) directly.
 //!
-//! Assumes uniformly-spaced projection angles over `[0, π)` and uniformly-spaced
-//! detector offsets — the standard parallel-beam FBP sampling.
+//! Accepts a complete uniform half-turn modulo π, in any row order, and equally spaced
+//! detector offsets in either direction — the standard parallel-beam FBP sampling.
 //!
 //! The ramp-filter stage — the reconstruction's only super-linear-cost step — is
 //! performed in the frequency domain through the Atlas transform provider; see
@@ -16,10 +16,10 @@
 
 use crate::radon::Sinogram;
 use crate::ramp::{ram_lak_kernel, ramp_filter_rows, RampMethod};
-use aequitas::systems::si::units::{Millimeter, Radian};
 use helios_domain::{Volume, VoxelGrid};
 use helios_math::GeometryScalar;
 use helios_quantities::constants::MM_PER_CM;
+use helios_quantities::HeliosError;
 
 /// Reconstruct the axial `μ` slice from `sinogram` onto `recon` by filtered
 /// back-projection.
@@ -27,28 +27,45 @@ use helios_quantities::constants::MM_PER_CM;
 /// The reconstruction grid's axial centre is taken as the rotation centre (the
 /// same centre the forward projection used). Values recover linear attenuation
 /// `μ` (cm⁻¹).
-#[must_use]
+///
+/// # Errors
+/// Returns a domain error for unsupported detector or angular sampling, invalid
+/// world coordinates, or non-finite readings, filter values or output voxels.
 pub fn filtered_back_projection<T: GeometryScalar + eunomia::UnitScalar>(
     sinogram: &Sinogram<T>,
     recon: &VoxelGrid<T>,
-) -> Volume<T> {
+) -> Result<Volume<T>, HeliosError> {
+    let plan = crate::geometry::ReconstructionPlan::new(sinogram, recon)?;
+    let weight = plan.fbp_weight()?;
     let (n_ang, n_off) = sinogram.dims();
-    let angles = sinogram.angles();
-    let offsets = sinogram.offsets();
-    let mm_to_cm = MM_PER_CM.recip();
-
-    // Detector spacing in cm (drives the ramp-filter sample spacing). The filter
-    // itself runs in f64, so the spacing is taken there rather than in `T`.
-    let ds_cm = (offsets[1].in_unit::<Millimeter>() - offsets[0].in_unit::<Millimeter>()).to_f64()
-        * mm_to_cm;
+    let ds_cm = plan.pitch_mm.to_f64().abs() / MM_PER_CM;
+    let inv_sq = (ds_cm * ds_cm).recip();
+    if !inv_sq.is_finite() || inv_sq == 0.0 {
+        return Err(crate::geometry::invalid(
+            "fbp.pitch_cm",
+            ds_cm,
+            "ramp normalization must be representable",
+        ));
+    }
 
     // Ramp-filter the projections: rows[a * n_off + i] = Δs · Σ_k p[a][k]·h[i−k].
-    let mut rows: Vec<f64> = Vec::with_capacity(n_ang * n_off);
-    for a in 0..n_ang {
-        for k in 0..n_off {
-            rows.push(sinogram.get(a, k).to_f64());
-        }
+    if isize::try_from(n_off - 1)
+        .ok()
+        .and_then(|lag| lag.checked_mul(lag))
+        .is_none()
+        || n_off
+            .checked_mul(3)
+            .and_then(|len| core::alloc::Layout::array::<f64>(len).ok())
+            .is_none()
+        || core::alloc::Layout::array::<f64>(sinogram.readings().len()).is_err()
+    {
+        return Err(crate::geometry::invalid(
+            "fbp.dimensions",
+            T::from_count(n_off).to_f64(),
+            "ramp workspace or squared tap index overflows",
+        ));
     }
+    let mut rows: Vec<_> = sinogram.readings().iter().map(|v| v.to_f64()).collect();
     let kernel = ram_lak_kernel(n_off, ds_cm);
     ramp_filter_rows(&mut rows, n_ang, n_off, &kernel, ds_cm, RampMethod::Auto);
     let filtered: Vec<T> = rows
@@ -57,12 +74,10 @@ pub fn filtered_back_projection<T: GeometryScalar + eunomia::UnitScalar>(
         .collect();
 
     // Back-project the ramp-filtered rows, weighted by the angular step Δθ.
-    let d_theta = if n_ang > 1 {
-        angles[1].in_unit::<Radian>() - angles[0].in_unit::<Radian>()
-    } else {
-        T::PI
-    };
-    crate::backproject::back_project_rows(angles, offsets, &filtered, recon, d_theta)
+    crate::geometry::finite_values(&filtered, "fbp.filtered_reading")?;
+    let volume = crate::backproject::back_project_rows(&plan, &filtered, recon, weight);
+    crate::geometry::finite_values(volume.as_slice(), "fbp.voxel")?;
+    Ok(volume)
 }
 
 #[cfg(test)]
@@ -74,6 +89,7 @@ mod tests {
     use super::*;
     use crate::radon::parallel_beam_radon;
     use aequitas::systems::si::quantities::{Angle, Length};
+    use aequitas::systems::si::units::{Millimeter, Radian};
     use eunomia::assert_relative_eq;
     use helios_math::Point3;
     use helios_math::ShippedScalar;
@@ -140,8 +156,10 @@ mod tests {
             &offsets,
             Length::from_unit::<Millimeter>(400.0),
             Length::from_unit::<Millimeter>(0.25),
-        );
-        let recon = filtered_back_projection(&sino, &recon_grid());
+        )
+        .expect("valid acquisition geometry");
+        let recon =
+            filtered_back_projection(&sino, &recon_grid()).expect("valid acquisition geometry");
 
         // Centre pixel (world 40,40) ≈ μ₀ within FBP tolerance.
         let centre = recon.get(20, 20, 0).unwrap();
@@ -173,8 +191,10 @@ mod tests {
             &offsets,
             Length::from_unit::<Millimeter>(400.0),
             Length::from_unit::<Millimeter>(0.25),
-        );
-        let recon = filtered_back_projection(&sino, &recon_grid());
+        )
+        .expect("valid acquisition geometry");
+        let recon =
+            filtered_back_projection(&sino, &recon_grid()).expect("valid acquisition geometry");
 
         // Interior ROI (well inside the 25 mm disk around centre voxel 20,20):
         // reconstruction accuracy — mean recovers μ₀ within FBP tolerance.
@@ -217,12 +237,14 @@ mod tests {
             &offsets,
             Length::from_unit::<Millimeter>(400.0),
             Length::from_unit::<Millimeter>(0.25),
-        );
+        )
+        .expect("valid acquisition geometry");
 
         let interior = [18usize, 18, 0];
         let interior_hi = [23usize, 23, 1];
         let clean_std = roi_statistics(
-            &filtered_back_projection(&clean_sino, &recon_grid()),
+            &filtered_back_projection(&clean_sino, &recon_grid())
+                .expect("valid acquisition geometry"),
             interior,
             interior_hi,
         )
@@ -234,13 +256,13 @@ mod tests {
         let high = add_quantum_noise(&clean_sino, 1.0e6, 20_260_701)
             .expect("forward projection produces valid optical depths");
         let std_low = roi_statistics(
-            &filtered_back_projection(&low, &recon_grid()),
+            &filtered_back_projection(&low, &recon_grid()).expect("valid acquisition geometry"),
             interior,
             interior_hi,
         )
         .std;
         let std_high = roi_statistics(
-            &filtered_back_projection(&high, &recon_grid()),
+            &filtered_back_projection(&high, &recon_grid()).expect("valid acquisition geometry"),
             interior,
             interior_hi,
         )
@@ -307,7 +329,8 @@ mod tests {
             &offsets,
             Length::from_unit::<Millimeter>(cast(400.0)),
             Length::from_unit::<Millimeter>(cast(0.5)),
-        );
+        )
+        .expect("valid acquisition geometry");
 
         let recon_grid = VoxelGrid::<T>::axis_aligned(
             [41, 41, 1],
@@ -315,7 +338,8 @@ mod tests {
             Point3::new(zero, zero, zero),
         )
         .expect("valid reconstruction grid");
-        let recon = filtered_back_projection(&sinogram, &recon_grid);
+        let recon =
+            filtered_back_projection(&sinogram, &recon_grid).expect("valid acquisition geometry");
 
         assert_relative_eq!(
             recon.get(20, 20, 0).unwrap(),

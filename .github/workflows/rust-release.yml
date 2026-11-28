@@ -77,7 +77,7 @@ jobs:
           "helios-analysis": "0.2.0",
           "helios-domain": "0.2.1",
           "helios-gpu": "0.2.0",
-          "helios-imaging": "0.2.0",
+          "helios-imaging": "0.3.0",
           "helios-math": "0.2.0",
           "helios-physics": "0.2.0",
           "helios-planning": "0.2.0",

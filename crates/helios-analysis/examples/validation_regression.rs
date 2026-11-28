@@ -121,9 +121,11 @@ fn main() {
         &offsets,
         Length::from_unit::<Millimeter>(500.0_f64),
         Length::from_unit::<Millimeter>(1.0_f64),
-    );
+    )
+    .expect("valid acquisition geometry");
     let recon_grid = make_grid(N, SPACING_MM);
-    let recon = filtered_back_projection(&sinogram, &recon_grid);
+    let recon =
+        filtered_back_projection(&sinogram, &recon_grid).expect("valid acquisition geometry");
     let rmse = volume_rmse(&recon, &phantom).expect("identical grids");
 
     let tol = 1.5e-2_f64; // coarse 32×32 grid FBP; ≈ 25% of mu_water is expected

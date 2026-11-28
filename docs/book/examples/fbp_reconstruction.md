@@ -29,7 +29,7 @@ use aequitas::systems::si::{
     units::{Millimeter, Radian},
 };
 use helios_domain::VoxelGrid;
-use helios_imaging::{fbp::filtered_back_projection, radon::parallel_beam_radon};
+use helios_imaging::{filtered_back_projection, parallel_beam_radon};
 use helios_math::Point3;
 
 // 180 angles, 181 detector offsets
@@ -45,7 +45,7 @@ let sino = parallel_beam_radon(
     &offsets,
     Length::from_unit::<Millimeter>(400.0),
     Length::from_unit::<Millimeter>(0.25),
-);
+)?;
 
 // 41×41×1 reconstruction at 2 mm
 let recon_grid = VoxelGrid::axis_aligned(
@@ -53,7 +53,7 @@ let recon_grid = VoxelGrid::axis_aligned(
     [Length::from_unit::<Millimeter>(2.0); 3],
     Point3::new(0.0, 0.0, 0.0),
 )?;
-let recon = filtered_back_projection(&sino, &recon_grid);
+let recon = filtered_back_projection(&sino, &recon_grid)?;
 
 // Centre pixel should recover μ₀ = 0.04 cm⁻¹
 let mu_centre = recon.get(20, 20, 0).expect("centre voxel in range");

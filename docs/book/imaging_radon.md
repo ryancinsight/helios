@@ -20,7 +20,7 @@ use aequitas::systems::si::{
     quantities::{Angle, Length},
     units::{Millimeter, Radian},
 };
-use helios_imaging::radon::parallel_beam_radon;
+use helios_imaging::parallel_beam_radon;
 
 let angles: Vec<Angle<f64>> = (0..180)
     .map(|a| Angle::from_unit::<Radian>(a as f64 * std::f64::consts::PI / 180.0))
@@ -34,7 +34,7 @@ let sinogram = parallel_beam_radon(
     &offsets,
     Length::from_unit::<Millimeter>(400.0),
     Length::from_unit::<Millimeter>(0.25),
-);
+)?;
 // sinogram covers 180 angles × 181 detector offsets
 ```
 

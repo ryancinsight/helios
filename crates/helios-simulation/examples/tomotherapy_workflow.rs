@@ -146,14 +146,15 @@ fn main() {
         &offsets,
         Length::from_unit::<Millimeter>(500.0),
         Length::from_unit::<Millimeter>(0.25),
-    );
+    )
+    .expect("valid acquisition geometry");
     let recon_grid = VoxelGrid::axis_aligned(
         [NX, NX, 1],
         [Length::from_unit::<Millimeter>(SPACING); 3],
         Point3::new(0.0, 0.0, 0.0),
     )
     .unwrap();
-    let recon = filtered_back_projection(&sino, &recon_grid);
+    let recon = filtered_back_projection(&sino, &recon_grid).expect("valid acquisition geometry");
     let water = roi_statistics(&recon, [40, 28, 0], [45, 33, 1]);
 
     // 3. Therapy: helical MLC delivery → dose.

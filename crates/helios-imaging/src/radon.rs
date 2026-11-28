@@ -2,7 +2,7 @@
 
 use aequitas::systems::si::{
     quantities::{Angle, Length},
-    units::{Millimeter, Radian},
+    units::Millimeter,
 };
 use helios_domain::Volume;
 use helios_math::{GeometryScalar, NumericElement, Point3, Ray, Vector3};
@@ -20,6 +20,10 @@ pub struct Sinogram<T: GeometryScalar> {
 }
 
 impl<T: GeometryScalar> Sinogram<T> {
+    pub(crate) fn readings(&self) -> &[T] {
+        &self.data
+    }
+
     /// Projection angles.
     #[must_use]
     pub fn angles(&self) -> &[Angle<T>] {
@@ -48,14 +52,17 @@ impl<T: GeometryScalar> Sinogram<T> {
     /// readings (e.g. measured detector data or a noise-perturbed projection).
     ///
     /// # Errors
-    /// [`HeliosError::InvalidDomainValue`] if `data.len() != angles.len() *
+    /// [`HeliosError::InvalidDomainValue`] for empty axes, non-finite coordinates, shape overflow, or if `data.len() != angles.len() *
     /// offsets.len()`.
     pub fn from_readings(
         angles: Vec<Angle<T>>,
         offsets: Vec<Length<T>>,
         data: Vec<T>,
-    ) -> Result<Self, HeliosError> {
-        let expected = angles.len() * offsets.len();
+    ) -> Result<Self, HeliosError>
+    where
+        T: eunomia::UnitScalar,
+    {
+        let expected = crate::geometry::acquisition_size(&angles, &offsets)?;
         if data.len() != expected {
             return Err(HeliosError::InvalidDomainValue {
                 field: "Sinogram::from_readings",
@@ -92,49 +99,57 @@ impl<T: GeometryScalar> Sinogram<T> {
 /// `step` is the ray-march sampling step. Rays that miss record zero. The
 /// geometric quantities are converted to millimetres and radians only at the
 /// scalar trigonometry and ray-marching boundaries.
-#[must_use]
+///
+/// # Errors
+/// Returns a domain error for empty or non-finite acquisition geometry,
+/// invalid march lengths, or unrepresentable ray coordinates or integrals.
 pub fn parallel_beam_radon<T: GeometryScalar + eunomia::UnitScalar>(
     mu: &Volume<T>,
     angles: &[Angle<T>],
     detector_offsets: &[Length<T>],
     source_distance: Length<T>,
     step: Length<T>,
-) -> Sinogram<T> {
-    let zero = <T as NumericElement>::ZERO;
-    let source_distance_mm = source_distance.in_unit::<Millimeter>();
-    let step_mm = step.in_unit::<Millimeter>();
-    let grid = *mu.grid();
-    let centre = grid.index_centre();
-
-    let mut data = Vec::with_capacity(angles.len() * detector_offsets.len());
-    for &angle in angles {
-        let theta = angle.in_unit::<Radian>();
-        let (cos_t, sin_t) = (theta.cos(), theta.sin());
-        // Integration direction (along the line) and the detector-offset axis.
-        let dir = Vector3::new(-sin_t, cos_t, zero);
-        for &offset in detector_offsets {
-            let s = offset.in_unit::<Millimeter>();
-            // Point on the line at signed distance s from the axis.
-            let px = centre.x + s * cos_t;
-            let py = centre.y + s * sin_t;
-            let origin = Point3::new(
-                px - dir.x * source_distance_mm,
-                py - dir.y * source_distance_mm,
-                centre.z,
-            );
-            let integral = Ray::try_new(origin, dir)
-                .ok()
-                .and_then(|ray| forward_project_ray(mu, &ray, step_mm))
-                .unwrap_or(zero);
-            data.push(integral);
-        }
-    }
-
-    Sinogram {
+) -> Result<Sinogram<T>, HeliosError> {
+    let n = crate::geometry::acquisition_size(angles, detector_offsets)?;
+    let (distance, step) = crate::geometry::march(mu.grid(), source_distance, step)?;
+    let trig = crate::geometry::directions(angles);
+    let data = project_rows(mu, &trig, detector_offsets, distance, step, n)?;
+    Ok(Sinogram {
         angles: angles.to_vec(),
         offsets: detector_offsets.to_vec(),
         data,
+    })
+}
+
+pub(crate) fn project_rows<T: GeometryScalar + eunomia::UnitScalar>(
+    mu: &Volume<T>,
+    trig: &[(T, T)],
+    offsets: &[Length<T>],
+    source_distance_mm: T,
+    step_mm: T,
+    n: usize,
+) -> Result<Vec<T>, HeliosError> {
+    let zero = <T as NumericElement>::ZERO;
+    let centre = mu.grid().index_centre();
+    let mut data = Vec::with_capacity(n);
+    for &(cos_t, sin_t) in trig {
+        let dir = Vector3::new(-sin_t, cos_t, zero);
+        for &offset in offsets {
+            let s = offset.in_unit::<Millimeter>();
+            let origin = Point3::new(
+                centre.x + s * cos_t - dir.x * source_distance_mm,
+                centre.y + s * sin_t - dir.y * source_distance_mm,
+                centre.z,
+            );
+            crate::geometry::finite_values(&[origin.x, origin.y], "radon.ray_origin_mm")?;
+            let ray = Ray::try_new(origin, dir).map_err(|_| {
+                crate::geometry::invalid("radon.direction", s.to_f64(), "invalid ray direction")
+            })?;
+            data.push(forward_project_ray(mu, &ray, step_mm).unwrap_or(zero));
+        }
     }
+    crate::geometry::finite_values(&data, "radon.integral")?;
+    Ok(data)
 }
 
 #[cfg(test)]
@@ -144,6 +159,7 @@ mod tests {
         reason = "ratchet HELIOS-UNWRAP-1: pre-existing debt"
     )]
     use super::*;
+    use aequitas::systems::si::units::Radian;
     use eunomia::assert_relative_eq;
     use helios_domain::VoxelGrid;
     use helios_math::Point3;
@@ -196,7 +212,8 @@ mod tests {
             angle(std::f64::consts::FRAC_PI_2),
         ];
         let offsets = [length_mm(-15.0), length_mm(0.0), length_mm(10.0)];
-        let sino = parallel_beam_radon(&vol, &angles, &offsets, length_mm(400.0), length_mm(0.25));
+        let sino = parallel_beam_radon(&vol, &angles, &offsets, length_mm(400.0), length_mm(0.25))
+            .expect("valid acquisition geometry");
 
         for (ai, _) in angles.iter().enumerate() {
             for (di, &offset) in offsets.iter().enumerate() {
@@ -214,7 +231,8 @@ mod tests {
         let vol = disk_phantom(0.04, 25.0);
         let angles = [angle(0.0), angle(0.3), angle(1.1), angle(2.0)];
         let offsets = [length_mm(0.0)];
-        let sino = parallel_beam_radon(&vol, &angles, &offsets, length_mm(400.0), length_mm(0.25));
+        let sino = parallel_beam_radon(&vol, &angles, &offsets, length_mm(400.0), length_mm(0.25))
+            .expect("valid acquisition geometry");
         let central = sino.get(0, 0);
         for ai in 1..angles.len() {
             assert_relative_eq!(sino.get(ai, 0), central, max_relative = 2e-2);
@@ -231,7 +249,8 @@ mod tests {
             &[length_mm(30.0)],
             length_mm(400.0),
             length_mm(0.25),
-        );
+        )
+        .expect("valid acquisition geometry");
         assert_relative_eq!(sino.get(0, 0), 0.0, epsilon = 1e-9);
     }
 
@@ -244,7 +263,8 @@ mod tests {
             &[length_mm(-5.0), length_mm(0.0), length_mm(5.0)],
             length_mm(400.0),
             length_mm(0.5),
-        );
+        )
+        .expect("valid acquisition geometry");
         assert_eq!(sino.dims(), (2, 3));
         assert_eq!(sino.angles().len(), 2);
         assert_eq!(sino.offsets().len(), 3);

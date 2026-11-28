@@ -6,26 +6,32 @@
 //! inverse, SIRT is iterative and robust to noise and sparse/limited-angle data —
 //! the regime where FBP streaks.
 //!
-//! Update (normalized SIRT): `x ← max(0, x + λ · C⁻¹ ⊙ Aᵀ( R⁻¹ ⊙ (b − A x) ))`,
-//! where `A` is the parallel-beam Radon forward projector, `Aᵀ` the back-projector,
-//! `R⁻¹ = 1/(A·1)` (per-ray chord length) and `C⁻¹ = 1/(Aᵀ·1)` (per-voxel hit
-//! weight). The non-negativity projection encodes `μ ≥ 0`. For consistent data
-//! the residual decreases monotonically toward the least-squares solution.
+//! Update (normalized SIRT): `x ← max(0, x + λ · C⁻¹ ⊙ B( R⁻¹ ⊙ (b − A x) ))`,
+//! where `A` is the parallel-beam Radon forward projector, `B` the back-projector,
+//! `R⁻¹ = 1/(A·1)` (per-ray chord length) and `C⁻¹ = 1/(B·1)` (per-voxel hit
+//! weight). The non-negativity projection encodes `μ ≥ 0`. Here `B` interpolates
+//! detector rows onto voxels.
 
 use crate::backproject::back_project_rows;
-use crate::radon::{parallel_beam_radon, Sinogram};
+use crate::radon::{project_rows, Sinogram};
 use aequitas::systems::si::quantities::Length;
 use helios_domain::{Volume, VoxelGrid};
 use helios_math::{GeometryScalar, NumericElement};
+use helios_quantities::HeliosError;
 
 /// Reconstruct the attenuation slice from `sinogram` by `iterations` of SIRT onto
-/// the `recon` grid.
+/// the `recon` grid. A single view, irregular angular increments, repeated
+/// exposures and limited-angle acquisitions are admissible. Each supplied
+/// row participates once. Sparse data need not determine a unique image.
 ///
 /// `source_distance`/`step` parameterize the forward projector used each
 /// iteration (must match how the sinogram was formed); `relaxation` is the SIRT
-/// step `λ` (stable for `0 < λ < 2`; `1.0` is the standard choice). Reconstructed
+/// step `λ` (accepted range `0 < λ < 2`; `1.0` is the standard choice). Reconstructed
 /// values are non-negative linear attenuation `μ` (cm⁻¹).
-#[must_use]
+///
+/// # Errors
+/// Returns a domain error for invalid measurement values, detector sampling,
+/// march settings, relaxation, or non-finite iteration arithmetic.
 #[expect(
     clippy::many_single_char_names,
     reason = "SIRT algebraic notation: A, R, C, n mirror the published iteration (Gilbert 1972) one-to-one"
@@ -37,10 +43,18 @@ pub fn sirt_reconstruction<T: GeometryScalar + eunomia::UnitScalar>(
     step: Length<T>,
     iterations: usize,
     relaxation: T,
-) -> Volume<T> {
+) -> Result<Volume<T>, HeliosError> {
     let zero = <T as NumericElement>::ZERO;
     let one = <T as NumericElement>::ONE;
-    let angles = sinogram.angles();
+    let plan = crate::geometry::ReconstructionPlan::new(sinogram, recon)?;
+    let (distance, step_mm) = crate::geometry::march(recon, source_distance, step)?;
+    if !relaxation.is_finite() || relaxation <= zero || relaxation >= one + one {
+        return Err(crate::geometry::invalid(
+            "sirt.relaxation",
+            relaxation.to_f64(),
+            "expected 0 < relaxation < 2",
+        ));
+    }
     let offsets = sinogram.offsets();
     let (n_ang, n_off) = sinogram.dims();
     let n = n_ang * n_off;
@@ -48,48 +62,41 @@ pub fn sirt_reconstruction<T: GeometryScalar + eunomia::UnitScalar>(
     // Row normalization R⁻¹ = 1/(A·1): forward-project a unit volume → each ray's
     // chord length. Column normalization is the back-projected all-ones sinogram.
     let ones_vol = Volume::from_shape_fn(*recon, |_| one);
-    let a_ones = parallel_beam_radon(&ones_vol, angles, offsets, source_distance, step);
-    let r_inv: Vec<T> = (0..n)
-        .map(|idx| {
-            let v = a_ones.get(idx / n_off, idx % n_off);
-            if v > zero {
-                v.recip()
-            } else {
-                zero
-            }
-        })
-        .collect();
+    let a_ones = project_rows(&ones_vol, &plan.trig, offsets, distance, step_mm, n)?;
+    let mut r_inv = a_ones;
+    for v in &mut r_inv {
+        *v = if *v > zero { v.recip() } else { zero };
+    }
+    crate::geometry::finite_values(&r_inv, "sirt.ray_normalization")?;
     let ones_rows = vec![one; n];
-    let c_weight = back_project_rows(angles, offsets, &ones_rows, recon, one);
+    let c_weight = back_project_rows(&plan, &ones_rows, recon, one);
 
     let mut x = Volume::zeros(*recon);
     for _ in 0..iterations {
         // Row residual R⁻¹ ⊙ (b − A x).
-        let ax = parallel_beam_radon(&x, angles, offsets, source_distance, step);
-        let mut resid = vec![zero; n];
-        for a in 0..n_ang {
-            for d in 0..n_off {
-                let idx = a * n_off + d;
-                resid[idx] = (sinogram.get(a, d) - ax.get(a, d)) * r_inv[idx];
-            }
+        let mut resid = project_rows(&x, &plan.trig, offsets, distance, step_mm, n)?;
+        for ((r, &measurement), &weight) in resid.iter_mut().zip(sinogram.readings()).zip(&r_inv) {
+            *r = (measurement - *r) * weight;
         }
         // Column-normalized, relaxed, non-negativity-projected update.
-        let correction = back_project_rows(angles, offsets, &resid, recon, one);
+        crate::geometry::finite_values(&resid, "sirt.residual")?;
+        let correction = back_project_rows(&plan, &resid, recon, one);
         let x_next = Volume::from_shape_fn(*recon, |idx| {
             let [i, j, k] = idx;
             let c = c_weight.get(i, j, k).expect("in grid");
             let c_inv = if c > zero { c.recip() } else { zero };
             let updated = x.get(i, j, k).expect("in grid")
                 + relaxation * c_inv * correction.get(i, j, k).expect("in grid");
-            if updated > zero {
+            if !updated.is_finite() || updated > zero {
                 updated
             } else {
                 zero
             }
         });
+        crate::geometry::finite_values(x_next.as_slice(), "sirt.voxel")?;
         x = x_next;
     }
-    x
+    Ok(x)
 }
 
 #[cfg(test)]
@@ -157,7 +164,8 @@ mod tests {
             &off,
             Length::from_unit::<Millimeter>(400.0),
             Length::from_unit::<Millimeter>(0.5),
-        );
+        )
+        .expect("valid acquisition geometry");
 
         let x = sirt_reconstruction(
             &b,
@@ -166,7 +174,8 @@ mod tests {
             Length::from_unit::<Millimeter>(0.5),
             30,
             1.0,
-        );
+        )
+        .expect("valid acquisition geometry");
         // Interior accuracy (the well-determined region): mean μ recovers μ₀ within
         // the same 15% reconstruction tolerance used for FBP — the whole-image L2 is
         // edge-Gibbs-dominated at a sharp disk boundary, so it is a looser sanity
@@ -191,7 +200,8 @@ mod tests {
             &off,
             Length::from_unit::<Millimeter>(400.0),
             Length::from_unit::<Millimeter>(0.5),
-        );
+        )
+        .expect("valid acquisition geometry");
         let grid = recon_grid();
         let err5 = volume_relative_l2_error(
             &sirt_reconstruction(
@@ -201,7 +211,8 @@ mod tests {
                 Length::from_unit::<Millimeter>(0.5),
                 5,
                 1.0,
-            ),
+            )
+            .expect("valid acquisition geometry"),
             &phantom,
         )
         .unwrap();
@@ -213,7 +224,8 @@ mod tests {
                 Length::from_unit::<Millimeter>(0.5),
                 25,
                 1.0,
-            ),
+            )
+            .expect("valid acquisition geometry"),
             &phantom,
         )
         .unwrap();
@@ -232,7 +244,8 @@ mod tests {
             &off,
             Length::from_unit::<Millimeter>(400.0),
             Length::from_unit::<Millimeter>(1.0),
-        );
+        )
+        .expect("valid acquisition geometry");
         let x = sirt_reconstruction(
             &empty,
             &recon_grid(),
@@ -240,7 +253,8 @@ mod tests {
             Length::from_unit::<Millimeter>(1.0),
             10,
             1.0,
-        );
+        )
+        .expect("valid acquisition geometry");
         assert!((0..21).all(|i| (0..21).all(|j| x.get(i, j, 0).unwrap().abs() < 1e-12)));
     }
 
@@ -290,7 +304,8 @@ mod tests {
             &offsets,
             Length::from_unit::<Millimeter>(cast(400.0)),
             Length::from_unit::<Millimeter>(cast(0.5)),
-        );
+        )
+        .expect("valid acquisition geometry");
         let recon = sirt_reconstruction(
             &sinogram,
             &grid,
@@ -298,7 +313,8 @@ mod tests {
             Length::from_unit::<Millimeter>(cast(0.5)),
             30,
             cast(1.0),
-        );
+        )
+        .expect("valid acquisition geometry");
 
         let interior = roi_statistics(&recon, [5, 5, 0], [10, 10, 1]);
         let relative_error = (interior.mean - mu).abs() / mu;

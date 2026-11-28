@@ -12,6 +12,20 @@ under a Breaking subsection.
 - [patch] Preserve ROI noise under a common intensity or dose offset. A NaN
   or infinite sample now gives a NaN standard deviation, not zero.
 
+## [helios-imaging 0.3.0]
+
+### Breaking
+
+- `parallel_beam_radon`, `filtered_back_projection`, and `sirt_reconstruction`
+  return `Result<_, HeliosError>`. Propagate failures with `?` before using
+  the sinogram or volume. Generic callers of `Sinogram::from_readings` and
+  `add_quantum_noise` also need the `eunomia::UnitScalar` bound.
+- Acquisitions require finite angles and detector offsets and nonempty axes.
+  Sparse and single-detector forward projections remain supported. Both
+  reconstructors require at least two uniformly spaced detectors in either
+  direction and finite measurements. FBP accepts a complete uniform half-turn
+  in any acquisition order. SIRT accepts sparse or limited-angle views.
+
 ## [helios-domain 0.2.1]
 
 ### Fixed
