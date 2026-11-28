@@ -24,7 +24,7 @@ beam-hardening correction appropriate for MV photons:
 
 ```text
 use aequitas::systems::si::{quantities::Length, units::Millimeter};
-use helios_imaging::{fbp::filtered_back_projection, radon::parallel_beam_radon};
+use helios_imaging::{filtered_back_projection, parallel_beam_radon};
 
 let mvct_sinogram = parallel_beam_radon(
     &mvct_projection,
@@ -32,8 +32,8 @@ let mvct_sinogram = parallel_beam_radon(
     &offsets,
     Length::from_unit::<Millimeter>(400.0),
     Length::from_unit::<Millimeter>(0.25),
-);
-let mvct_recon = filtered_back_projection(&mvct_sinogram, &recon_grid);
+)?;
+let mvct_recon = filtered_back_projection(&mvct_sinogram, &recon_grid)?;
 ```
 
 ## Further Reading

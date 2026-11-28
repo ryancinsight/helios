@@ -32,7 +32,7 @@ use aequitas::systems::si::{
     units::{GramPerCubicCentimeter, Millimeter, SquareCentimeterPerGram},
 };
 use helios_solver::attenuation_map;
-use helios_imaging::{fbp::filtered_back_projection, radon::parallel_beam_radon};
+use helios_imaging::{filtered_back_projection, parallel_beam_radon};
 use hyperion::coefficient::MassAttenuation;
 
 let mu_over_rho = MassAttenuation::new(AreaPerMass::from_unit::<SquareCentimeterPerGram>(0.0636))?;
@@ -44,8 +44,8 @@ let sinogram = parallel_beam_radon(
     &offsets,
     Length::from_unit::<Millimeter>(400.0),
     Length::from_unit::<Millimeter>(0.25),
-);
-let recon = filtered_back_projection(&sinogram, &recon_grid);
+)?;
+let recon = filtered_back_projection(&sinogram, &recon_grid)?;
 ```
 
 ## Helical Delivery Simulation

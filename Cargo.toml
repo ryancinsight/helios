@@ -87,7 +87,7 @@ helios-solver = { path = "crates/helios-solver", version = "0.2.0" }
 helios-analysis = { path = "crates/helios-analysis", version = "0.2.0" }
 helios-gpu = { path = "crates/helios-gpu", version = "0.2.0" }
 helios-simulation = { path = "crates/helios-simulation", version = "0.2.0" }
-helios-imaging = { path = "crates/helios-imaging", version = "0.2.0" }
+helios-imaging = { path = "crates/helios-imaging", version = "0.3.0" }
 helios-planning = { path = "crates/helios-planning", version = "0.2.0", default-features = false }
 
 # External foundation crates use the workspace toolchain and crates.io.

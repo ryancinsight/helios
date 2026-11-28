@@ -26,18 +26,18 @@ sinogram, comparing SIRT convergence against the FBP analytic baseline.
 ```text
 use aequitas::systems::si::{quantities::Length, units::Millimeter};
 use helios_imaging::{
-    radon::parallel_beam_radon, fbp::filtered_back_projection, sirt_reconstruction,
+    parallel_beam_radon, filtered_back_projection, sirt_reconstruction,
 };
 
 let source = Length::from_unit::<Millimeter>(500.0);
 let step = Length::from_unit::<Millimeter>(1.0);
-let sinogram = parallel_beam_radon(&phantom, &angles, &offsets, source, step);
+let sinogram = parallel_beam_radon(&phantom, &angles, &offsets, source, step)?;
 
 // Analytic (one-pass) baseline
-let fbp = filtered_back_projection(&sinogram, &grid);
+let fbp = filtered_back_projection(&sinogram, &grid)?;
 
 // Iterative — robust to undersampling
-let sirt = sirt_reconstruction(&sinogram, &grid, source, step, 10, 1.0);
+let sirt = sirt_reconstruction(&sinogram, &grid, source, step, 10, 1.0)?;
 ```
 
 ## Physics Background

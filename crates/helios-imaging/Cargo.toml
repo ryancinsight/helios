@@ -2,7 +2,7 @@
 name = "helios-imaging"
 description = "Helios radiation-imaging: MVCT forward projection (parallel-beam Radon) and reconstruction."
 edition.workspace = true
-version.workspace = true
+version = "0.3.0"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

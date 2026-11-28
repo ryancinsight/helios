@@ -14,7 +14,7 @@ Filtered back projection (FBP) reconstructs a 2-D image from a sinogram by:
 use helios_imaging::filtered_back_projection;
 
 // `sinogram` is a `Sinogram<T>`; `recon` is the target `VoxelGrid<T>`.
-let recon = filtered_back_projection(&sinogram, &recon_grid);
+let recon = filtered_back_projection(&sinogram, &recon_grid)?;
 ```
 
 ## Frequency Filter

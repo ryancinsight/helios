@@ -25,7 +25,7 @@ integral.
 
 ```text
 use aequitas::systems::si::{quantities::Length, units::Millimeter};
-use helios_imaging::radon::parallel_beam_radon;
+use helios_imaging::parallel_beam_radon;
 use helios_domain::{Volume, VoxelGrid};
 use helios_math::Point3;
 
@@ -42,7 +42,7 @@ let sino = parallel_beam_radon(
     &offsets,
     Length::from_unit::<Millimeter>(200.0),
     Length::from_unit::<Millimeter>(0.5),
-);
+)?;
 // sino.get(angle_idx, offset_idx) → line integral (mm·cm⁻¹)
 ```
 
