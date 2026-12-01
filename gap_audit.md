@@ -1,5 +1,9 @@
 # Helios Gap Audit
 
+## Radiation segment units
+
+The two deposition paths separately reconstructed voxel attenuation and distance. Both now convert file units at input and pass quantities to the same optical-depth law. The uniform-slab test counts seven non-accumulation roundings per segment after removal of the intermediate centimetre conversion.
+
 ## Incremental release baseline
 
 Reviewed [helios-domain 0.2.1](crates/helios-domain/Cargo.toml) at [e28a0fe335c4](https://github.com/ryancinsight/helios/tree/e28a0fe335c43c24bdd0267b05b96ce57c8dd439). The exact version appears in the [registry](https://crates.io/crates/helios-domain/0.2.1).

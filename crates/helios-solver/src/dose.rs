@@ -17,16 +17,12 @@
 //! In a homogeneous medium this is the exact exponential `Ψ₀·exp(−μx)` — the
 //! analytical oracle used in the tests.
 
-use aequitas::systems::si::{
-    quantities::{Length, ReciprocalLength},
-    units::{Centimeter, PerCentimeter},
-};
+use crate::attenuation_map::voxel_attenuation;
+use aequitas::systems::si::{quantities::Length, units::Millimeter};
 use eunomia::UnitScalar;
 use helios_domain::{Volume, VoxelGrid};
 use helios_math::Scalar;
-use helios_quantities::constants::MM_PER_CM;
 use hyperion::{
-    coefficient::{InteractionCoefficient, LinearAttenuation},
     quantity::{OpticalDepth, PathLength},
     TransportError,
 };
@@ -53,9 +49,7 @@ pub fn primary_fluence_parallel_x<T: Scalar + UnitScalar>(
     incident_fluence: T,
 ) -> Result<Volume<T>, TransportError<T>> {
     let grid: VoxelGrid<T> = *mu.grid();
-    // Voxel spacing along the beam axis, in cm.
-    let sx_cm = grid.spacing()[0] * T::from_f64(MM_PER_CM).recip();
-    let path = PathLength::new(Length::from_unit::<Centimeter>(sx_cm))?;
+    let path = PathLength::new(Length::from_unit::<Millimeter>(grid.spacing()[0]))?;
     let [nx, ny, nz] = grid.dims();
     let mut values = Vec::with_capacity(grid.num_voxels());
     let mut optical_depths = vec![OpticalDepth::zero(); ny * nz];
@@ -67,11 +61,8 @@ pub fn primary_fluence_parallel_x<T: Scalar + UnitScalar>(
                 // Σ_{i'<i} μ(i',j,k) · sx. Hyperion owns coefficient validation,
                 // dimensional multiplication, finite reduction, and transmission.
                 let ray_index = j * nz + k;
-                let coefficient = InteractionCoefficient::<T, LinearAttenuation>::new(
-                    ReciprocalLength::from_unit::<PerCentimeter>(
-                        mu.get(i, j, k).expect("column index within grid"),
-                    ),
-                )?;
+                let coefficient =
+                    voxel_attenuation(mu.get(i, j, k).expect("column index within grid"))?;
                 values.push(
                     incident_fluence
                         * optical_depths[ray_index]
@@ -150,6 +141,7 @@ mod tests {
     use eunomia::assert_relative_eq;
     use helios_math::Point3;
     use helios_math::ShippedScalar;
+    use helios_quantities::constants::MM_PER_CM;
 
     #[test]
     fn homogeneous_medium_gives_exponential_depth_curve() {

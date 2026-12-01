@@ -5,6 +5,10 @@ All notable changes to Helios are documented here. Format follows
 [SemVer 2.0.0](https://semver.org/). Pre-1.0: minor bumps may break, documented
 under a Breaking subsection.
 
+## [helios-solver 0.2.1]
+
+- [patch] Decode attenuation-volume samples through one validated cm⁻¹ adapter for parallel primary fluence and ray TERMA. Both paths pass physical lengths from millimetre geometry to Hyperion.
+
 ## [Unreleased]
 
 ### Fixed

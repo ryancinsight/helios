@@ -58,6 +58,17 @@ impl<T: GeometryScalar> RayMarchPlan<T> {
         self.steps
     }
 
+    /// Dimensioned distance between successive midpoint samples.
+    #[inline]
+    pub(crate) fn segment_length(self) -> aequitas::systems::si::quantities::Length<T>
+    where
+        T: eunomia::UnitScalar,
+    {
+        aequitas::systems::si::quantities::Length::from_unit::<
+            aequitas::systems::si::units::Millimeter,
+        >(self.step_mm)
+    }
+
     /// Substep length in centimetres.
     #[inline]
     pub(crate) fn step_cm(self) -> T {
