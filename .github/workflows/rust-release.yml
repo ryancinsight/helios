@@ -84,5 +84,5 @@ jobs:
           "helios-python": "0.2.0",
           "helios-quantities": "0.2.0",
           "helios-simulation": "0.2.0",
-          "helios-solver": "0.2.0"
+          "helios-solver": "0.2.1"
         }
