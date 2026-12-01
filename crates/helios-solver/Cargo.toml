@@ -2,7 +2,7 @@
 name = "helios-solver"
 description = "Helios computational engines: deterministic material-property and dose/imaging kernels over voxel volumes (CPU reference; GPU backend via helios-gpu)."
 edition.workspace = true
-version.workspace = true
+version = "0.2.1"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

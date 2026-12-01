@@ -3,15 +3,26 @@
 use core::fmt;
 
 use aequitas::systems::si::{
-    quantities::MassDensity as DensityQuantity,
+    quantities::{MassDensity as DensityQuantity, ReciprocalLength},
     units::{GramPerCubicCentimeter, PerCentimeter},
 };
 use eunomia::UnitScalar;
 use helios_domain::Volume;
 use helios_math::Scalar;
 use helios_physics::mass_density_from_hu;
-use hyperion::{coefficient::MassAttenuation, TransportError};
+use hyperion::{
+    coefficient::{InteractionCoefficient, LinearAttenuation, MassAttenuation},
+    TransportError,
+};
 use proteus::{InvalidProperty, MassDensity};
+
+/// Decode the cm⁻¹ scalar convention used by attenuation volumes once, at the
+/// storage boundary. Transport receives a validated Aequitas reciprocal length.
+pub(crate) fn voxel_attenuation<T: Scalar + UnitScalar>(
+    per_cm: T,
+) -> Result<InteractionCoefficient<T, LinearAttenuation>, TransportError<T>> {
+    InteractionCoefficient::new(ReciprocalLength::from_unit::<PerCentimeter>(per_cm))
+}
 
 /// Failure while converting a CT volume into linear attenuation.
 #[derive(Clone, Copy, Debug, PartialEq)]

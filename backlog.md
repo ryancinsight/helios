@@ -1,5 +1,9 @@
 # Helios Backlog (strategic board)
 
+## Radiation segment transport [patch] — complete
+
+TERMA and primary fluence now share the checked attenuation conversion. The ray march supplies the Aequitas segment length used by the Hyperion optical-depth law.
+
 <a id="helios-stable-qualification"></a>
 ## HELIOS-STABLE-QUALIFICATION — helios stable-release qualification [patch] — todo
 - priority: verification; milestone: M-interop; basis: `e28a0fe335c4`.

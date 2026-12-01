@@ -6,16 +6,13 @@
 //! voxel, producing the terma (total energy released per unit mass) that a
 //! collapsed-cone/convolution dose engine spreads with a scatter kernel.
 
+use crate::attenuation_map::voxel_attenuation;
 use crate::projector::{ray_grid_interval, sample_volume_along_ray, RayMarchPlan};
-use aequitas::systems::si::{
-    quantities::{AbsorbedDose, Length, ReciprocalLength},
-    units::{Centimeter, PerCentimeter},
-};
+use aequitas::systems::si::quantities::AbsorbedDose;
 use eunomia::UnitScalar;
 use helios_domain::Volume;
 use helios_math::{GeometryScalar, NumericElement, Point3, Ray};
 use hyperion::{
-    coefficient::{InteractionCoefficient, LinearAttenuation},
     quantity::{OpticalDepth, PathLength},
     TransportError,
 };
@@ -25,11 +22,7 @@ fn segment_optical_depth<T: GeometryScalar + UnitScalar>(
     mu_sample: T,
     path: PathLength<T>,
 ) -> Result<OpticalDepth<T>, TransportError<T>> {
-    let coefficient =
-        InteractionCoefficient::<T, LinearAttenuation>::new(ReciprocalLength::from_unit::<
-            PerCentimeter,
-        >(mu_sample))?;
-    coefficient.optical_depth(path)
+    voxel_attenuation(mu_sample)?.optical_depth(path)
 }
 
 /// Nearest voxel index along one axis for a continuous index `coord`, clamped to
@@ -131,7 +124,7 @@ fn deposit_terma_impl<T: GeometryScalar + UnitScalar>(
     let Some(plan) = RayMarchPlan::from_interval(t_enter, t_exit, step_mm) else {
         return Ok(AbsorbedDose::from_base(T::ZERO));
     };
-    let path = PathLength::new(Length::from_unit::<Centimeter>(plan.step_cm()))?;
+    let path = PathLength::new(plan.segment_length())?;
     let [nx, ny, nz] = grid.dims();
 
     // Validate the complete ray before mutating the output. Non-negative
@@ -181,7 +174,7 @@ mod tests {
         quarter_turn_rotation, ORIENTED_FRAME_ROUNDINGS, RAY_DIRECTION_ROUNDINGS,
         SLAB_ENDPOINT_ROUNDINGS,
     };
-    use aequitas::systems::si::units::Millimeter;
+    use aequitas::systems::si::{quantities::Length, units::Millimeter};
     use eunomia::assert_relative_eq;
     use helios_domain::VoxelGrid;
     use helios_math::ShippedScalar;
@@ -234,22 +227,16 @@ mod tests {
     const EXP_ROUNDINGS: f64 = 4.0;
 
     /// Roundings of one segment's optical depth that do not scale with the
-    /// segment count, 9 in all:
+    /// segment count, 7 in all:
     ///
     /// - `mu` to base units (1): `from_unit::<PerCentimeter>` multiplies by
     ///   the exactly representable `1e2`, so only the product rounds.
-    /// - The step to base units (2): `Length::from_unit::<Centimeter>` is
-    ///   `value * from_f64(1e-2)` (aequitas `quantity/construction.rs`
-    ///   `from_unit`; eunomia `impls/unit.rs` `scale_by_factor`;
-    ///   `Centimeter::SCALE = 1.0e-2` in aequitas
-    ///   `systems/si/units/scaled.rs`, at the locked revisions). `0.01` is
-    ///   not representable, so the constant rounds (relative error up to `u`)
-    ///   and then the product does.
+    /// - The step from millimetres to base units (2): the scale 0.001
+    ///   rounds in the scalar representation, then multiplication rounds.
     /// - The product of the two base-unit values (1).
-    /// - `step_cm = step_mm * recip(10)` (2): the reciprocal and the product.
     /// - `step_mm = length * recip(n)` (2): the reciprocal and the product.
     /// - The subtraction forming `length` (1).
-    const SEGMENT_DEPTH_ROUNDINGS: f64 = 9.0;
+    const SEGMENT_DEPTH_ROUNDINGS: f64 = 7.0;
 
     /// Conditioning `(|t_enter| + |t_exit|) / length` of the chord length
     /// against errors in the two slab parameters.
@@ -298,8 +285,8 @@ mod tests {
     /// worst case by a relative `k u`, second order in `u`. Here `k` is the
     /// coefficient of `u` in this function's result. At the central beam of
     /// `ray_deposition_conserves_absorbed_energy` (64 segments, `tau = 0.08`,
-    /// conditioning 7.25, no pose) `k` is 217.4, so the shortfall is about
-    /// `1.30e-5` of the bound in `f32` and `2.4e-14` in `f64`
+    /// conditioning 7.25, no pose) `k` is 215.5, so the shortfall is about
+    /// `1.28e-5` of the bound in `f32` and `2.4e-14` in `f64`
     /// (`kernel_error_note_figures_reproduce` checks them). The bound is not
     /// a rigorous upper bound.
     fn kernel_total_error<T: ShippedScalar>(
@@ -343,33 +330,30 @@ mod tests {
             + closed_form_error(tau)
     }
 
-    /// Half unit of the last printed digit of `k = 217.4` in the
+    /// Half unit of the last printed digit of `k = 215.5` in the
     /// [`kernel_total_error`] note, relative to `k`.
-    const K_NOTE_HALF_UNIT: f64 = 0.05 / 217.4;
+    const K_NOTE_HALF_UNIT: f64 = 0.05 / 215.5;
 
     /// Half unit of the last printed digit of the note's `f32` figure
-    /// `1.30e-5`, relative to it.
-    const F32_FIGURE_HALF_UNIT: f64 = 0.005 / 1.30;
+    /// `1.28e-5`, relative to it.
+    const F32_FIGURE_HALF_UNIT: f64 = 0.005 / 1.28;
 
     /// Half unit of the last printed digit of the note's `f64` figure
     /// `2.4e-14`, relative to it.
     const F64_FIGURE_HALF_UNIT: f64 = 0.05 / 2.4;
 
     /// Asserts the note's figures on `kernel_total_error` for the central beam
-    /// of `ray_deposition_conserves_absorbed_energy`: `k = 217.4` and the
+    /// of `ray_deposition_conserves_absorbed_energy`: `k = 215.5` and the
     /// bound `k u` equal to `figure`, each within the half unit of its last
-    /// printed digit (`figure_half_unit`, relative). The model gives
-    /// `k = 217.445`, so the margin to the `k` tolerance is `2.2e-5` relative
-    /// (about 370 `u` in `f32`), and `2.4e-14` against `2.414e-14` leaves a
-    /// wider one. The bound is evaluated in `T` with one rounding per
-    /// operation over about fifteen operations plus `exp_m1`, whose accuracy
-    /// `EXP_ROUNDINGS` only assumes: of order tens of `u`, below the margin.
+    /// printed digit (`figure_half_unit`, relative). The coefficient is 215.524124 to six decimal
+    /// places, so rounding it to one decimal leaves ample room for scalar
+    /// roundoff at both tested precisions.
     fn kernel_error_note_figures_reproduce<T: ShippedScalar>(figure: f64, figure_half_unit: f64) {
         let zero = <T as NumericElement>::ZERO;
         let bound = kernel_total_error(64, T::from_f64(0.08), central_beam_conditioning(), zero);
         assert_relative_eq!(
             bound / unit_roundoff::<T>(),
-            T::from_f64(217.4),
+            T::from_f64(215.5),
             epsilon = zero,
             max_relative = T::from_f64(K_NOTE_HALF_UNIT)
         );
@@ -383,7 +367,7 @@ mod tests {
 
     #[test]
     fn kernel_error_note_figures_reproduce_in_single_precision() {
-        kernel_error_note_figures_reproduce::<f32>(1.30e-5, F32_FIGURE_HALF_UNIT);
+        kernel_error_note_figures_reproduce::<f32>(1.28e-5, F32_FIGURE_HALF_UNIT);
     }
 
     #[test]
