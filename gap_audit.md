@@ -24,6 +24,13 @@ allocator, and the Python wheel has its own tag workflow. Exercise all
 selected packages and both registries in the
 [release rehearsal](CHECKLIST.md#stable-release-checklist).
 
+The [December source audit](docs/v1-qualification.md#reproduced-contract-gaps)
+reproduces invalid step/geometry acceptance, mislabeled deposition and NaN
+mutation, a truncated planning objective, and mixed-series CT admission.
+It also records the passing baseline and the blocked Metal adapter run.
+H-140 through H-147 carry implementation and acceptance criteria on the
+[backlog](backlog.md#qualification-follow-ups).
+
 ## Aequitas 0.5 and Leto 0.52
 
 Helios 0.2.0 shares one published Aequitas 0.5, Eunomia 0.12.1, Leto
@@ -63,11 +70,11 @@ coefficient `μ_en/ρ` [m²/kg]. The kernel returned `AbsorbedDose` and
 `accumulate_delivered_dose` feeds the scalar field to DVH/gamma as Gy, so the
 absolute dose was a convention with no stated physical calibration.
 
-Evidence: the two deposition functions and their shared ray-march now return
-`EnergyPerArea<T>`; the kernel and `dose_accumulation` docs state the missing
-factor and that the scalar field inherits the areal unit. Numerical output is
-unchanged, so this is an honest label on an open calibration, not a behavior
-change. The conservation oracle `w·(1 − e^{−τ})` is unchanged and still exact.
+Current source evidence (December 2): both deposition functions still return
+`AbsorbedDose<T>` on the reviewed `main`. A public API probe reproduces that
+the numeric result is the areal loss. Keep the conservation oracle
+`w·(1 − e^{−τ})` for that quantity and track the typed boundary in
+[H-141](backlog.md#H-141). A calibrated dose path requires independent evidence.
 
 Check that would close it: a homogeneous-slab differential against
 `(μ_en/ρ)·Ψ` using tabulated `μ_en/ρ` at a fixed energy (1 MeV water is the

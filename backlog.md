@@ -9,6 +9,7 @@ TERMA and primary fluence now share the checked attenuation conversion. The ray 
 - priority: verification; milestone: M-release; basis: [reviewed main](https://github.com/ryancinsight/helios/tree/640b7f9b638a548532ffbd60b1c93d8c0700d1b7).
 - Outcome: Qualify the supported Rust and Python research workflow from CT ingest through projection, delivery, dose, and analysis, with a reproducible registry and wheel install. Retain the [release authority decisions](docs/adr/0021-release-scope-1-0.md) on the public surface and dose evidence tier.
 - Acceptance: [stable-release checklist](CHECKLIST.md#stable-release-checklist) and [crate checkpoints](CHECKLIST.md#crate-checkpoints). The HDF5 reader qualification is complete through [PR #239](https://github.com/ryancinsight/helios/pull/239).
+- Implementation sequence, reproduced gaps, and acceptance fixtures are in the [v1.0 qualification plan](docs/v1-qualification.md).
 
 ### Versioned sprints through v1.0.0
 
@@ -24,18 +25,18 @@ planning target and carries no ship dates.
 
 | Repository sprint | Depends on | Work and ownership | Exit evidence |
 | --- | --- | --- | --- |
-| `v0.2.2` | Current manifests and release tags | Release reconciliation and compatible fixes. Apply H-AEQUITAS-050 evidence, H-121 lock check, H-124/H-125 solver oracles, and H-133/H-134 analysis oracles. Review [#240](https://github.com/ryancinsight/helios/pull/240) and [#241](https://github.com/ryancinsight/helios/pull/241) before claiming their items. | Exact archives, tags, and fresh typed consumer accounted for. Sampled bounds carry precision, platform, and negative controls. |
-| `v0.3.0` | `v0.2.2` | Imaging and solver: H-132 bounded march before H-130, H-011d exact cell traversal, then H-021c typed fan rows. Reconcile H-113 against published Apollo and RITK. | Invalid step/count returns an error through each supported caller. ADR 0019 cases 1–8 and analytical fan/parallel checks pass in f32/f64. |
+| `v0.2.2` | Current manifests and release tags | H-AEQUITAS-050 archive reconciliation, H-121 lock check, H-145 release gate selection, H-124/H-125 solver oracles, and H-133/H-134 analysis oracles. Review [#240](https://github.com/ryancinsight/helios/pull/240) and [#241](https://github.com/ryancinsight/helios/pull/241) before claiming their items. | Exact archives, tags, and fresh typed consumer accounted for. Sampled bounds carry precision, platform, and negative controls. |
+| `v0.3.0` | `v0.2.2` | H-132 bounded march before H-130, H-140 caller admission, H-011d exact traversal, then H-021c typed fan rows. Include H-144 registration grid validation if the API changes. Reconcile H-113 against Apollo and RITK. | Invalid ray/step/count returns an error through supported callers. ADR 0019 and independent fan/parallel checks pass in f32/f64. |
 | `v0.3.1` | `v0.3.0` | Imaging and solver compatibility pass: H-131, H-139, geometry migration and reconstruction oracles. | Parallel forward, FBP, and SIRT acceptance matrices stay green. Checked conversions preserve valid coordinates and frame conventions. |
-| `v0.4.0` | `v0.3.1` | Solver, physics, simulation, and analysis: physically calibrated dose boundary and explicit areal-energy path, preceding H-112 and H-114. | Analytic slab and delivery-to-DVH checks demonstrate units and absolute scale. Invalid calibration fails before accumulating dose. |
-| `v0.4.1` | `v0.4.0` | H-112 independent dose evidence, H-042 validation report, and H-135/H-136/H-137 analysis follow-ups. | Reproducible reference dataset, uncertainties, and comparison with negative control, or release-authority-approved bounded scope for H-112. Compatible analysis changes preserve metrics and measured performance. |
-| `v0.5.0` | `v0.4.1` | H-114: planning consumes a dose-influence producer at the simulation boundary. | Direct versus influence-composed dose agrees in voxel order, units, and precision. The supported optimizer and gradient paths have end-to-end oracles. |
+| `v0.4.0` | `v0.3.1` | H-141 physically calibrated dose and explicit areal-energy boundary, plus the H-146 metric input contract. | Analytic slab and delivery-to-DVH checks demonstrate units and absolute scale. Invalid calibration fails before accumulating dose. |
+| `v0.4.1` | `v0.4.0` | H-112 independent dose evidence, H-042 validation report, and H-135/H-136/H-137 analysis follow-ups. | Reproducible reference input, uncertainty, absolute and normalized comparisons where supported, and a negative control, or release-authority-approved bounded scope. |
+| `v0.5.0` | `v0.4.1` | H-142 checked optimizer inputs, then H-114 dose-influence production at the simulation boundary. | Direct versus influence-composed dose agrees in voxel order, units, and precision. The supported optimizer and gradient paths have end-to-end oracles. |
 | `v0.5.1` | `v0.5.0` | Planning hardening and memory/throughput baseline. | Shape/error cases, deterministic replay, and measured allocation/peak-memory budgets pass for approved influence sizes. |
-| `v0.6.0` | `v0.5.1`, published RITK support | H-115 and the ROI part of H-032d: domain/analysis DICOM-RT structure-set round trip and contour ROI mapping. | Frame and image references, grid pose, and contour topology survive round trip. Unsupported RT objects return explicit errors. |
+| `v0.6.0` | `v0.5.1`, published RITK support for RTSTRUCT | H-143 classic CT series identity first, then H-115 and the ROI part of H-032d. | Frame and image references, grid pose, and contour topology survive round trip. Mixed CT series and unsupported RT objects return explicit errors. |
 | `v0.6.1` | `v0.6.0` | Rust interoperability regression replay on permitted de-identified/public fixtures and canonical Consus archives. | Clean consumer exercises native CT and RTSTRUCT, oblique geometry, HU values, ROI masks, and storage rejection cases. |
 | `v0.7.0` | `v0.6.1` | Python: H-118/H-118a, scoped thin workflow bindings and typed errors over the validated Rust path. Use the H-041c CT fixture for the supported Python path. | Installed wheel matches Rust reference values with documented units and types. One end-to-end Python fixture exercises the approved surface. |
 | `v0.7.1` | `v0.7.0` | Python wheel and distribution hardening. | Platform/CPython install matrix, PEP 561 strict-consumer test, and Trusted Publishing rehearsal yield receipts. |
-| `v0.8.0` | `v0.7.1` | GPU and simulation backend support: document executable CPU/WGPU capability and error/fallback behavior. | Live adapters prove parity for supported geometry. CPU-only operation and unsupported-pose cases are exercised independently. |
+| `v0.8.0` | `v0.7.1` | H-147 GPU march budget, then qualify supported CPU/WGPU dispatch and error/fallback behavior. | Live adapters prove parity for supported geometry. CPU-only operation and unsupported-pose cases are exercised independently. |
 | `v0.8.1` | `v0.8.0` | GPU, solver, planning, analysis, and xtask performance/verification. Complete H-120 and run the Atlas replicated gate. | Report actual adapters, precision, wall time, and peak memory for supported paths with regression verdicts and separate compile/smoke evidence. |
 | `v0.9.0` | `v0.8.1` | All crates: integrate the release candidate surface, book and migration docs (H-110/H-111/H-116), and board/release hygiene (H-117). Recheck the historical H-003b Gaia hold against current math exports. | One supported CT-to-plan workflow replays from a standalone locked checkout and packaged consumers. Each surface and exclusion has an owner and evidence. |
 | `v0.9.1` | `v0.9.0` | Release rehearsal and compatible corrections. | Dependency-ordered dry-run, locked supported feature matrix, archive/wheel comparisons, and rollback drill recorded. |
@@ -51,6 +52,88 @@ RTSTRUCT boundary. Pose-bearing GPU projection remains Hephaestus-sequenced.
 Proposed follow-ons after stable qualification include statistical
 reconstruction (H-030b), advanced registration (H-044c), and the full
 zero-copy NumPy surface (H-040b). The freeze review decides their status.
+
+### Qualification follow-ups
+
+<a id="H-140"></a>
+## H-140 — Reject invalid beamlet geometry at shared callers [major] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-imaging. Target: `v0.3.0`. Needs: H-132 for step propagation.
+- Scope: `helios-simulation` delivery/acquisition/dose/portal. Validate the request at entry, then keep malformed rays distinct from geometric misses through the shared beamlet seam.
+- Acceptance: zero SAD on a central leaf returns a typed error in portal and dose. Cover invalid pitch, angle, couch, fluence and empty batch with invalid configuration. A valid miss preserves incident portal fluence and deposits zero.
+
+<a id="H-141"></a>
+## H-141 — Separate primary areal loss from calibrated absorbed dose [major] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-dose-engine. Target: `v0.4.0`. Needs: H-132, H-140, published provider capabilities confirmed.
+- Scope: `helios-solver`, `helios-physics`, `helios-simulation`, `helios-analysis`. Distinguish raw loss from calibrated dose, validate geometry/inputs/finite updates, and preserve transactional caller output on rejected deposition.
+- Acceptance: the 2 J/m², τ=0.32 case preserves the areal loss in its own type; the calibrated water fixture passes an independent coefficient/units oracle; NaN weight and wrong output pose/shape leave the destination untouched. H-112 follows this boundary.
+
+<a id="H-142"></a>
+## H-142 — Check inverse-planning dimensions and numerical inputs [major] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-dose-engine. Target: `v0.5.0`. Needs: none for the input repair; blocks H-114 integration.
+- Scope: `helios-planning` hand/Coeus paths and the thin Python wrapper. Check products before allocation, reject wrong-length/invalid inputs and agree on finite values and iteration semantics.
+- Acceptance: the two-voxel short-prescription probe returns an error; long/short transpose inputs, overflowing shapes, and invalid step fail deterministically. Valid results match hand and Coeus oracles and preserve the existing dense allocation test.
+
+<a id="H-143"></a>
+## H-143 — Retain classic CT series and frame identity [minor] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-interop. Target: `v0.6.0`. Needs: released RITK typed attribute access. Blocks H-115 identity mapping.
+- Scope: `helios-domain` CT frame and series assembly. Check SOP class/instance, frame count, study/series/frame consistency, duplicates, geometry, and finite HU. Explicitly decline unsupported enhanced input until qualified.
+- Acceptance: two parseable slices with identical geometry but different series or frames no longer stack. Check positive oblique LPS/HU values, shuffled slices, duplicate identities and coordinates, and unsupported objects.
+
+<a id="H-144"></a>
+## H-144 — Validate grid agreement for translation registration [major] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-imaging. Target: `v0.3.0`, replay at `v0.3.1`. Needs: none.
+- Scope: `helios-imaging` supplies only the fixed dimensions to RITK. Define equal-grid admission or explicit resampling at the Helios boundary while retaining provider metric errors.
+- Acceptance: equal element count with different dimensions, spacing, origin, or orientation fails with an attributable grid error for SSD and NCC. A valid known shift and the existing nonfinite/undefined-metric cases retain their outcomes.
+
+<a id="H-145"></a>
+## H-145 — Gate the actual package selected for release [patch] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-release. Target: `v0.2.2` dispatch/tag repair, full replay at `v0.9.1`.
+- Scope: direct Rust release currently calls SemVer for a literal `helios-quantities`. Retain the pending path's dynamic gate and use one validated package/version selection for the direct gate and dry-run. Cover the independent allocator and prove the PyPI tag routes separately.
+- Acceptance: two non-quantities selections resolve their own exact baseline and semver verdict, a mismatch/unknown package fails before publication, and a dispatch dry-run produces package-qualified evidence. No distribution upload is necessary to run the gate test.
+
+<a id="H-146"></a>
+## H-146 — Define invalid and empty dose metrics outcomes [major] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-dose-engine. Target: `v0.4.0`. Needs: H-141 for the calibrated input type. Blocks H-112 acceptance runs.
+- Scope: `helios-analysis` DVH and gamma. Handle empty ROI, invalid values/geometry/normalization and no evaluated gamma samples at the reporting boundary; leave existing legitimate metric values intact.
+- Acceptance: an empty DVH and zero eligible gamma samples have explicit results without panic or a reported passing comparison. Invalid finite-range products and search bounds cannot overflow. Compare known pass/fail and excluded-voxel cases in both precisions.
+
+<a id="H-147"></a>
+## H-147 — Bound the device ray march and qualify live backends [minor] — todo
+
+- Status: todo
+- Basis: [reviewed source and evidence](docs/v1-qualification.md#reviewed-baseline)
+- Priority: correctness
+- Milestone: M-imaging. Target: `v0.8.0`. Needs: H-132 and the released Hephaestus contract.
+- Scope: locked Hephaestus 0.30 checks positive `step` and f32-exact dimensions but the WGSL computes `u32(ceil(len / step))` separately. Establish a shared safe workload and numeric limit before executing a device kernel.
+- Acceptance: oversized requests fail in a host-side test with no dispatch. Normal axis-aligned f32 fixtures pass on an identified WGPU adapter with CPU differentials. Rotated geometry fails before upload or uses explicitly selected CPU execution.
 
 <a id="H-AEQUITAS-050"></a>
 ## H-AEQUITAS-050 — Publish the shared physics providers [major]

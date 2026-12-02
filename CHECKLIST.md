@@ -7,8 +7,10 @@
 ## Stable release checklist
 
 Follow the [versioned sprints](backlog.md#versioned-sprints-through-v100) and
-[release scope](docs/adr/0021-release-scope-1-0.md). Attach each receipt to its
-checkpoint with the exact commit, package/feature set, toolchain and platform.
+[release scope](docs/adr/0021-release-scope-1-0.md). Use the
+[qualification plan](docs/v1-qualification.md) for the test inputs and expected
+outcomes. Attach each receipt to its checkpoint with the exact commit,
+package/feature set, toolchain and platform.
 
 - [x] H-HDF5-IEEE against published Consus HDF5 0.6.0. Exact canonical bytes
   and values, datatype rejection for both datasets, and the contiguous read
@@ -18,15 +20,23 @@ checkpoint with the exact commit, package/feature set, toolchain and platform.
   source tag. Preserve single-offset forward projection, the complete
   uniform half-turn FBP contract, and limited-angle SIRT.
   [Implementation and tests](https://github.com/ryancinsight/helios/pull/236)
+- [x] Verify the 11 cached 0.2.0 archives against their checksums and source
+  revisions. Replay the registry-only CT/HDF5/registration/fluence/planning
+  smoke test with Imaging 0.2.0 and Domain/Solver 0.2.1.
+  [Baseline and remaining receipts](docs/v1-qualification.md#reviewed-baseline)
 - [ ] `v0.2.2` — Reconcile the 0.2.0 provider cohort, Domain/Solver 0.2.1,
   Imaging 0.3.0, and the existing Python distribution. Match normalized Cargo
   requirements, checksums, tags, and origin SHAs. Replay CT and registration
   from a fresh typed consumer with one Aequitas/Eunomia/Leto graph and no
   local patches, Chrono, or retired charset backend. Resolve the open
   solver and analysis evidence at the linked heads before assigning patches.
+  For H-145 test that two non-quantities dispatch/tag selections reach their
+  own SemVer checks and that an unknown selection fails early.
 - [ ] `v0.3.0` — Test invalid and unrepresentable steps before sampling, then
   the exact cell and fan projections in f32/f64. Test that the chosen
   trilinear and cell-constant supports remain distinguishable at the edge.
+  Propagate H-140 errors in all callers and reject H-144 grids independently
+  of element count. A valid miss remains an explicit numerical outcome.
 - [ ] `v0.3.1` — Re-run the analytical cylinder, permuted-view FBP, limited
   angle SIRT, and single-offset forward tests after the index checks. Confirm
   valid step/coordinate handling across dependent dose and imaging callers.
@@ -34,6 +44,8 @@ checkpoint with the exact commit, package/feature set, toolchain and platform.
   documented calibration and unit derivation. Test an analytical water slab,
   non-finite or missing inputs, and a delivery-to-DVH fixture with a known
   absolute scale. Retain the independent areal energy conservation oracle.
+  For H-141/H-146 require unchanged output on failure and explicit empty ROI
+  and zero-evaluated gamma outcomes.
 - [ ] `v0.4.1` — Record H-112 reference identity, input provenance, normalization,
   absolute-dose/shape metrics, tolerances, uncertainty, and a deliberately
   failing control. If the reference is blocked, obtain the bounded decision
@@ -41,13 +53,15 @@ checkpoint with the exact commit, package/feature set, toolchain and platform.
   DVH, and gamma oracles and compare ROI timing with its previous baseline.
 - [ ] `v0.5.0` — Produce the influence matrix or operator from the dose engine
   at the simulation seam. Match direct delivery for basis and mixed beam
-  weights. Exercise hand and Coeus gradients where supported.
+  weights. Prove H-142 exact-size and finite-input errors at Rust/PyO3
+  boundaries. Exercise hand and Coeus gradients where supported.
 - [ ] `v0.5.1` — Test invalid shapes, zero beam/empty ROI cases, deterministic
   layout, and memory and wall-clock scaling on pinned fixtures. Record the
   supported problem sizes and measured allocation budgets.
 - [ ] `v0.6.0` — Confirm the exact RITK RTSTRUCT provider and fixture license.
   Check frame references, patient/image coordinates, holes and nested contours,
-  oriented grids, and rejected broken references in Rust.
+  oriented grids, and rejected broken references in Rust. For H-143 reject
+  otherwise co-geometric CT slices with mixed series/frame identity.
 - [ ] `v0.6.1` — Replay CT, RTSTRUCT and HDF5 from clean Cargo installs. Check
   correct HU rescale and physical mask volume, canonical archive bytes, bounds
   and rejection before payload reads. Exercise the default, `dicom`,
@@ -62,7 +76,8 @@ checkpoint with the exact commit, package/feature set, toolchain and platform.
 - [ ] `v0.8.0` — Exercise supported WGPU devices on identical CPU fixtures,
   including off-axis geometry and invalid inputs. Record adapter identity and
   precision. Exercise CPU-only and unsupported-pose behavior; a skipped GPU
-  test provides evidence only of a skip.
+  test provides evidence only of a skip. Prove the H-147 workload bound
+  before dispatch, independently of adapter availability.
 - [ ] `v0.8.1` — Run the Atlas ABBA/BAAB gate from a consistent instrument and
   environment. Capture throughput, peak host/device memory and allocations for
   dose, projection, DVH and planning on contracted sizes. Check the xtask
