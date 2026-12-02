@@ -6,9 +6,51 @@ TERMA and primary fluence now share the checked attenuation conversion. The ray 
 
 <a id="helios-stable-qualification"></a>
 ## HELIOS-STABLE-QUALIFICATION — helios stable-release qualification [patch] — todo
-- priority: verification; milestone: M-interop; basis: `e28a0fe335c4`.
-- Outcome: Verify archive admission through the released Consus reader. Follow the [release scope](docs/adr/0021-release-scope-1-0.md) and `M-interop`. Planning targets for `helios-domain` are 0.2.2, then 0.3.0 proposed for additive capability, then 1.0.0. Verification alone can advance the current version.
-- Acceptance and sequence: [stable-release checklist](CHECKLIST.md#stable-release-checklist).
+- priority: verification; milestone: M-release; basis: [reviewed main](https://github.com/ryancinsight/helios/tree/640b7f9b638a548532ffbd60b1c93d8c0700d1b7).
+- Outcome: Qualify the supported Rust and Python research workflow from CT ingest through projection, delivery, dose, and analysis, with a reproducible registry and wheel install. Retain the [release authority decisions](docs/adr/0021-release-scope-1-0.md) on the public surface and dose evidence tier.
+- Acceptance: [stable-release checklist](CHECKLIST.md#stable-release-checklist) and [crate checkpoints](CHECKLIST.md#crate-checkpoints). The HDF5 reader qualification is complete through [PR #239](https://github.com/ryancinsight/helios/pull/239).
+
+### Versioned sprints through v1.0.0
+
+The sprint label is the repository/cohort checkpoint. Each public package has
+its own version, tracked in the [crate checkpoints](CHECKLIST.md#crate-checkpoints).
+Work advances by evidence. A verification-only sprint can close with the
+current archives. An additional fix advances `z` only for the affected
+packages. A public addition or intentional pre-1.0 break advances `y` and
+resets `z` to zero, with migration notes for breaks. The approved stable
+contract advances `x` to 1 and resets `y` and `z` to zero. Any post-release
+patch starts at `1.0.1` for the affected package. The sprint sequence is a
+planning target and carries no ship dates.
+
+| Repository sprint | Depends on | Work and ownership | Exit evidence |
+| --- | --- | --- | --- |
+| `v0.2.2` | Current manifests and release tags | Release reconciliation and compatible fixes. Apply H-AEQUITAS-050 evidence, H-121 lock check, H-124/H-125 solver oracles, and H-133/H-134 analysis oracles. Review [#240](https://github.com/ryancinsight/helios/pull/240) and [#241](https://github.com/ryancinsight/helios/pull/241) before claiming their items. | Exact archives, tags, and fresh typed consumer accounted for. Sampled bounds carry precision, platform, and negative controls. |
+| `v0.3.0` | `v0.2.2` | Imaging and solver: H-132 bounded march before H-130, H-011d exact cell traversal, then H-021c typed fan rows. Reconcile H-113 against published Apollo and RITK. | Invalid step/count returns an error through each supported caller. ADR 0019 cases 1–8 and analytical fan/parallel checks pass in f32/f64. |
+| `v0.3.1` | `v0.3.0` | Imaging and solver compatibility pass: H-131, H-139, geometry migration and reconstruction oracles. | Parallel forward, FBP, and SIRT acceptance matrices stay green. Checked conversions preserve valid coordinates and frame conventions. |
+| `v0.4.0` | `v0.3.1` | Solver, physics, simulation, and analysis: physically calibrated dose boundary and explicit areal-energy path, preceding H-112 and H-114. | Analytic slab and delivery-to-DVH checks demonstrate units and absolute scale. Invalid calibration fails before accumulating dose. |
+| `v0.4.1` | `v0.4.0` | H-112 independent dose evidence, H-042 validation report, and H-135/H-136/H-137 analysis follow-ups. | Reproducible reference dataset, uncertainties, and comparison with negative control, or release-authority-approved bounded scope for H-112. Compatible analysis changes preserve metrics and measured performance. |
+| `v0.5.0` | `v0.4.1` | H-114: planning consumes a dose-influence producer at the simulation boundary. | Direct versus influence-composed dose agrees in voxel order, units, and precision. The supported optimizer and gradient paths have end-to-end oracles. |
+| `v0.5.1` | `v0.5.0` | Planning hardening and memory/throughput baseline. | Shape/error cases, deterministic replay, and measured allocation/peak-memory budgets pass for approved influence sizes. |
+| `v0.6.0` | `v0.5.1`, published RITK support | H-115 and the ROI part of H-032d: domain/analysis DICOM-RT structure-set round trip and contour ROI mapping. | Frame and image references, grid pose, and contour topology survive round trip. Unsupported RT objects return explicit errors. |
+| `v0.6.1` | `v0.6.0` | Rust interoperability regression replay on permitted de-identified/public fixtures and canonical Consus archives. | Clean consumer exercises native CT and RTSTRUCT, oblique geometry, HU values, ROI masks, and storage rejection cases. |
+| `v0.7.0` | `v0.6.1` | Python: H-118/H-118a, scoped thin workflow bindings and typed errors over the validated Rust path. Use the H-041c CT fixture for the supported Python path. | Installed wheel matches Rust reference values with documented units and types. One end-to-end Python fixture exercises the approved surface. |
+| `v0.7.1` | `v0.7.0` | Python wheel and distribution hardening. | Platform/CPython install matrix, PEP 561 strict-consumer test, and Trusted Publishing rehearsal yield receipts. |
+| `v0.8.0` | `v0.7.1` | GPU and simulation backend support: document executable CPU/WGPU capability and error/fallback behavior. | Live adapters prove parity for supported geometry. CPU-only operation and unsupported-pose cases are exercised independently. |
+| `v0.8.1` | `v0.8.0` | GPU, solver, planning, analysis, and xtask performance/verification. Complete H-120 and run the Atlas replicated gate. | Report actual adapters, precision, wall time, and peak memory for supported paths with regression verdicts and separate compile/smoke evidence. |
+| `v0.9.0` | `v0.8.1` | All crates: integrate the release candidate surface, book and migration docs (H-110/H-111/H-116), and board/release hygiene (H-117). Recheck the historical H-003b Gaia hold against current math exports. | One supported CT-to-plan workflow replays from a standalone locked checkout and packaged consumers. Each surface and exclusion has an owner and evidence. |
+| `v0.9.1` | `v0.9.0` | Release rehearsal and compatible corrections. | Dependency-ordered dry-run, locked supported feature matrix, archive/wheel comparisons, and rollback drill recorded. |
+| `v1.0.0-beta.1` | `v0.9.1`, authority approves the frozen surface and H-112 tier | Freeze the selected public contracts and exercise downstream migration. | Manifest, Rust/Python API, compatibility fixtures, and supported backend/platform matrix are reviewed against exact beta artifacts. |
+| `v1.0.0-rc.1` | Beta exit | Stabilize and independently replay the candidate. | Full release checklist on the exact RC, zero open correctness blockers in scope, approvals and immutable evidence recorded. |
+| `v1.0.0` | Accepted RC and release approval | Promote the qualified package set in dependency order and install from registries. | Tag, checksum, provider identities, deployed docs, wheel hashes, and clean installed consumers match the released versions. |
+
+The next claim is the `v0.2.2` reconciliation. Start H-132 before expanding
+the ray APIs. H-112 needs an independently sourced dose reference or the
+bounded decision from ADR 0021. H-115 needs RITK support for the agreed
+RTSTRUCT boundary. Pose-bearing GPU projection remains Hephaestus-sequenced.
+
+Proposed follow-ons after stable qualification include statistical
+reconstruction (H-030b), advanced registration (H-044c), and the full
+zero-copy NumPy surface (H-040b). The freeze review decides their status.
 
 <a id="H-AEQUITAS-050"></a>
 ## H-AEQUITAS-050 — Publish the shared physics providers [major]
@@ -16,13 +58,14 @@ TERMA and primary fluence now share the checked attenuation conversion. The ray 
 - Status: todo
 - Priority: correctness
 - Milestone: M-release
-- Target: 0.2.0. The 11 affected crates share the Aequitas, Leto, and RITK
-  provider versions of the integrated Atlas stack.
+- Target: reconcile the shipped 0.2.0 cohort during `v0.2.2`. Local registry
+  receipts cover the 11 archives. Attach the exact hosted checks and fresh
+  typed-consumer evidence before closing the item.
 - acceptance: [ADR 0022](docs/adr/0022-published-physics-provider-boundary.md),
   exact hosted checks, 11 archive receipts, and a fresh typed consumer.
 
-## M-dose-engine: delivered dose carries independent evidence — needs: none
-- exit: the H-112 reference comparison is green within derived tolerances, or the absence is a recorded bounded decision; the H-114 `DoseInfluence` producer wires planning to simulation.
+## M-dose-engine: delivered dose carries independent evidence — needs: M-imaging
+- exit: the dose boundary demonstrates absolute calibration and unit correctness for supported paths; H-112 passes or the authority records a bounded decision; H-114 wires `DoseInfluence` from simulation to planning.
 ## M-imaging: the projector is exact and provider-delegated — needs: none
 - exit: ADR 0019 cases 1-8 pass in f32/f64, fan rays match the parallel projector within the roundoff bound, no declared provider stays locally substituted.
 ## M-interop: clinical and scripting boundaries are typed — needs: none

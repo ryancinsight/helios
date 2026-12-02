@@ -6,14 +6,118 @@
 
 ## Stable release checklist
 
-Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Target 1.0.0. [Backlog item](backlog.md#helios-stable-qualification).
+Follow the [versioned sprints](backlog.md#versioned-sprints-through-v100) and
+[release scope](docs/adr/0021-release-scope-1-0.md). Attach each receipt to its
+checkpoint with the exact commit, package/feature set, toolchain and platform.
 
-- [x] [patch] Run H-HDF5-IEEE against the published 0.6.0 reader. Verify exact canonical bytes and values, datatype rejection for both datasets, and the contiguous read above 64 MiB.
-- [ ] [patch] Complete the delivered-dose comparison and projector value tests in M-dose-engine and M-imaging. Compare the actual dose and image results with their independent reference datasets.
-- [ ] [major] Exercise clinical and scripting boundaries plus the book and lock gates on the reviewed cohort. Obtain receipts for the declared public packages and replay a complete simulation from a clean consumer.
-- [ ] [patch] **0.2.2.** Use Domain 0.2.1 as the HDF5 baseline. Reopen the writer’s output with Consus, compare dataset values and representation, and repeat with an incompatible descriptor and a contiguous payload above 64 MiB. [Source and baseline](gap_audit.md#incremental-release-baseline).
-- [ ] [minor] **0.3.0 proposed for additive capability.** Follow the release scope’s independent-reference or documented bounded-decision path for delivered dose and check a projector on a known geometry. Assign any changed engine or imaging package its own version, then repeat the end-to-end simulation.
-- [ ] [major] **1.0.0-beta.1 → 1.0.0-rc.1 → 1.0.0.** Freeze the supported surface at beta. The packaged application reads the same study, computes the expected outputs and records reference versions and uncertainty bounds. Repeat the applicable exits on the exact RC before stable promotion. Run the [release scope](docs/adr/0021-release-scope-1-0.md) exits and attach reviewed, exact-revision evidence for this member’s [Atlas qualification criteria](https://github.com/ryancinsight/atlas/blob/17b0124a7548ad81e817284afc5cb115c1d1bc78/docs/parity/repositories.json).
+- [x] H-HDF5-IEEE against published Consus HDF5 0.6.0. Exact canonical bytes
+  and values, datatype rejection for both datasets, and the contiguous read
+  above 64 MiB passed. Preserve this as the storage regression baseline.
+  [Evidence and close-out](https://github.com/ryancinsight/helios/pull/239)
+- [x] Establish the typed sinogram geometry baseline at the Imaging 0.3.0
+  source tag. Preserve single-offset forward projection, the complete
+  uniform half-turn FBP contract, and limited-angle SIRT.
+  [Implementation and tests](https://github.com/ryancinsight/helios/pull/236)
+- [ ] `v0.2.2` — Reconcile the 0.2.0 provider cohort, Domain/Solver 0.2.1,
+  Imaging 0.3.0, and the existing Python distribution. Match normalized Cargo
+  requirements, checksums, tags, and origin SHAs. Replay CT and registration
+  from a fresh typed consumer with one Aequitas/Eunomia/Leto graph and no
+  local patches, Chrono, or retired charset backend. Resolve the open
+  solver and analysis evidence at the linked heads before assigning patches.
+- [ ] `v0.3.0` — Test invalid and unrepresentable steps before sampling, then
+  the exact cell and fan projections in f32/f64. Test that the chosen
+  trilinear and cell-constant supports remain distinguishable at the edge.
+- [ ] `v0.3.1` — Re-run the analytical cylinder, permuted-view FBP, limited
+  angle SIRT, and single-offset forward tests after the index checks. Confirm
+  valid step/coordinate handling across dependent dose and imaging callers.
+- [ ] `v0.4.0` — Prove where areal energy becomes absorbed dose with a
+  documented calibration and unit derivation. Test an analytical water slab,
+  non-finite or missing inputs, and a delivery-to-DVH fixture with a known
+  absolute scale. Retain the independent areal energy conservation oracle.
+- [ ] `v0.4.1` — Record H-112 reference identity, input provenance, normalization,
+  absolute-dose/shape metrics, tolerances, uncertainty, and a deliberately
+  failing control. If the reference is blocked, obtain the bounded decision
+  with exact exclusions and a reopening criterion. Run both precision ROI,
+  DVH, and gamma oracles and compare ROI timing with its previous baseline.
+- [ ] `v0.5.0` — Produce the influence matrix or operator from the dose engine
+  at the simulation seam. Match direct delivery for basis and mixed beam
+  weights. Exercise hand and Coeus gradients where supported.
+- [ ] `v0.5.1` — Test invalid shapes, zero beam/empty ROI cases, deterministic
+  layout, and memory and wall-clock scaling on pinned fixtures. Record the
+  supported problem sizes and measured allocation budgets.
+- [ ] `v0.6.0` — Confirm the exact RITK RTSTRUCT provider and fixture license.
+  Check frame references, patient/image coordinates, holes and nested contours,
+  oriented grids, and rejected broken references in Rust.
+- [ ] `v0.6.1` — Replay CT, RTSTRUCT and HDF5 from clean Cargo installs. Check
+  correct HU rescale and physical mask volume, canonical archive bytes, bounds
+  and rejection before payload reads. Exercise the default, `dicom`,
+  `storage`, and combined Domain features.
+- [ ] `v0.7.0` — Match binding results and failures to Rust oracles. Check
+  copies/ownership, dtype/shape/units, and GIL behavior on documented inputs.
+  Install the wheel before running tests of the supported workflow.
+- [ ] `v0.7.1` — Inspect the produced wheel for `helios.pyi`/`py.typed`, run a
+  strict typed consumer, and test `import helios` on the advertised platform
+  and CPython range, including the abi3 3.9 floor if retained. Rehearse OIDC
+  promotion and verify package name, version, and artifact hashes.
+- [ ] `v0.8.0` — Exercise supported WGPU devices on identical CPU fixtures,
+  including off-axis geometry and invalid inputs. Record adapter identity and
+  precision. Exercise CPU-only and unsupported-pose behavior; a skipped GPU
+  test provides evidence only of a skip.
+- [ ] `v0.8.1` — Run the Atlas ABBA/BAAB gate from a consistent instrument and
+  environment. Capture throughput, peak host/device memory and allocations for
+  dose, projection, DVH and planning on contracted sizes. Check the xtask
+  partition preserves benchmark order, budgets, and verdicts.
+- [ ] `v0.9.0` — Replay one versioned research study through CT, projection,
+  delivery, dose, ROI/DVH and inverse planning. Check the same supported values
+  and errors from a standalone lock, published providers and installed wheel.
+  Validate crate READMEs, book paths and figures, executable examples, and
+  migration notes against real signatures and test names.
+- [ ] `v0.9.1` — Test release workflow dispatch and cohort coverage for every
+  selected crate, including the one-package tag SemVer setting and allocator
+  handling. Verify per-package SemVer or a documented binding/ABI check for
+  the Python cdylib, normalize packaged manifests, dry-run in dependency order,
+  and rehearse yanking/rollback and replacement patch publication.
+- [ ] `v1.0.0-beta.1` — Approve the freeze inventory for Rust APIs, features,
+  provider type identities, archive/coordinate contracts, Python ABI and
+  supported platforms/backends; record H-112 scope and migration notes.
+- [ ] `v1.0.0-rc.1` — Repeat the applicable exits on the exact candidate. Run
+  fmt, warning-denied Clippy and Rustdoc, locked nextest and doctests, package
+  and SemVer gates, benchmark gate, book build/link/sample tests, and the
+  clean-consumer replay. Resolve all in-scope correctness blockers.
+- [ ] `v1.0.0` — Approve and publish from the accepted RC source. Publish
+  dependency-first using the actual normalized manifests, verify the Rust and
+  PyPI receipts, replay exact released installs, and attach the release record
+  and [Atlas qualification evidence](https://github.com/ryancinsight/atlas/blob/17b0124a7548ad81e817284afc5cb115c1d1bc78/docs/parity/repositories.json).
+
+### Crate checkpoints
+
+Baselines are manifest versions at [reviewed main](https://github.com/ryancinsight/helios/tree/640b7f9b638a548532ffbd60b1c93d8c0700d1b7).
+Candidate package versions apply when the stated change ships. Repeat the
+sprint gate on the existing version for evidence-only work. At each promotion,
+derive the publish order and required dependent bumps from package metadata
+and actual API/type changes. Workspace-inherited versions must be split where
+needed to keep selective releases from bumping unrelated packages.
+
+| Package | Manifest baseline | Next package checkpoint and later scope | Required crate evidence before stable |
+| --- | --- | --- | --- |
+| `helios-allocator` | `0.1.0` | `0.1.1` if macro/package compatibility work ships; qualifies independently at `v0.9.0`. | Example/binary installs the allocator once; normal library dependency graph keeps allocator selection with the application. Verify the supported compiler floor. |
+| `helios-quantities` | `0.2.0` | `0.2.1` for compatible docs/errors; `0.3.0` if new calibration or error contracts are exported by this crate (`v0.4.0`). | Aequitas unit identity, invalid-value rejection, and checked conversion cases at f32/f64. |
+| `helios-math` | `0.2.0` | `0.2.1` for compatible fixes; qualify geometry and scalar feature contracts at `v0.9.0`. | Default and reduced feature builds; Leto/Gaia geometry and Eunomia scalar identity in a downstream compile. |
+| `helios-domain` | `0.2.1` | `0.2.2` only if a compatible fix ships; `0.3.0` for typed RTSTRUCT interop (`v0.6.0`). | Oblique grid and native CT values, RT references, storage fixtures and feature matrix. |
+| `helios-physics` | `0.2.0` | `0.3.0` if a public Helios-specific calibration adapter ships at `v0.4.0`; otherwise qualify the current surface. | HU calibration bounds and reference physics values; one Hyperion coefficient and Proteus density identity. |
+| `helios-solver` | `0.2.1` | `0.2.2` for compatible fixes if needed; `0.3.0` for fallible march and exact traversal; `0.4.0` for the typed absolute-dose boundary. | ADR 0019 values, bounded march, conservation, absolute dose, reference comparison, and CPU/GPU differential. |
+| `helios-analysis` | `0.2.0` | `0.2.1` for compatible ROI work; `0.3.0` for the calibrated Gy boundary if public signatures change; next minor for contour ROI adapters at `v0.6.0`. | DVH dose units, gamma normalization, ROI edge cases and value/rounding tests on both precisions. |
+| `helios-imaging` | `0.3.0` | `0.3.1` if a compatible geometry fix ships ahead of fan support; `0.4.0` for fan rows and march API migration at `v0.3.0`. | Geometry and reconstruction matrix, independent chord oracles, and Apollo FFT/RITK dispatch. |
+| `helios-simulation` | `0.2.0` | `0.3.0` for calibrated delivery/dose at `v0.4.0`; next minor if the public influence adapter lands at `v0.5.0`. | Helical delivery, typed dose/fluence and portal boundaries, known-scale replay, and the H-114 handoff. |
+| `helios-planning` | `0.2.0` | `0.3.0` for the H-114 consumer contract; `0.3.1` for compatible hardening at `v0.5.1` if needed. | Direct/composed dose, constraints and hand/autodiff gradient agreement, layout and peak memory. |
+| `helios-gpu` | `0.2.0` | `0.2.1` for compatible fixes if needed; `0.3.0` if `v0.8.0` adds a public capability/dispatch contract. | CPU/WGPU parity on live adapters, backend errors and memory limits, and explicit supported geometry. |
+| `helios-python` | `0.2.0` (Cargo) | `0.2.1` if the existing distribution needs a patch; `0.3.0` for workflow bindings and `0.3.1` for compatible wheel fixes as needed. | Clean installed wheel, ABI/platform and stub tests; verify Cargo, wheel, and PyPI versions independently. |
+| `xtask` | `0.1.0` (internal) | H-120 in `v0.8.1`; integrated release and book rehearsal at `v0.9.1`. | Benchmark and book tooling preserves its commands and verdicts. `publish = false` stays in effect. |
+
+Every approved public package has a `1.0.0` checkpoint after beta and RC.
+Record its public surface, feature matrix, consumer and distribution evidence
+before assigning `1.0.0`. Where a package remains on 0.x, record the authority's
+scope decision and its supported dependency role in the stable cohort.
 
 ## Release target 0.2.0
 

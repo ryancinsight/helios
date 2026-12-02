@@ -6,9 +6,23 @@ The two deposition paths separately reconstructed voxel attenuation and distance
 
 ## Incremental release baseline
 
-Reviewed [helios-domain 0.2.1](crates/helios-domain/Cargo.toml) at [e28a0fe335c4](https://github.com/ryancinsight/helios/tree/e28a0fe335c43c24bdd0267b05b96ce57c8dd439). The exact version appears in the [registry](https://crates.io/crates/helios-domain/0.2.1).
+Reviewed [main](https://github.com/ryancinsight/helios/tree/640b7f9b638a548532ffbd60b1c93d8c0700d1b7)
+and its 13 workspace members: 12 named Helios packages and the internal
+`xtask`. The workspace baseline is 0.2.0, with Allocator 0.1.0, Domain and
+Solver 0.2.1, and Imaging 0.3.0. Local Cargo index/archive evidence covers
+Allocator 0.1.0, the 0.2.0 cohort, Domain 0.2.1 and Solver 0.2.1. Imaging
+0.3.0 has a GitHub source tag, and its exact registry archive still needs a
+receipt. A live PyPI artifact receipt also remains open. See the
+[crate checkpoints](CHECKLIST.md#crate-checkpoints).
 
-The next [patch] checkpoint uses [storage contract](crates/helios-domain/tests/storage_contract.rs). [Target version and acceptance criteria](CHECKLIST.md#stable-release-checklist).
+H-HDF5-IEEE closed in [PR #239](https://github.com/ryancinsight/helios/pull/239)
+against the published Consus 0.6.0 provider. The next sprint reviews the
+release receipts and keeps the [storage contract regression tests](crates/helios-domain/tests/storage_contract.rs).
+Release workflow review is needed before RC: the tagged Rust release SemVer
+job names `helios-quantities`, the pending cohort omits the independent
+allocator, and the Python wheel has its own tag workflow. Exercise all
+selected packages and both registries in the
+[release rehearsal](CHECKLIST.md#stable-release-checklist).
 
 ## Aequitas 0.5 and Leto 0.52
 
