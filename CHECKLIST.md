@@ -48,6 +48,20 @@ Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Ta
   dvh_queries -- --test`, the existing CI-smoked target that can replay the
   same benchmark sources on earlier revisions.
 
+## DVH construction and threshold lookup
+
+- [x] Preserve the stable widened comparison keys for NaN payloads, signed
+  zeros and infinities, the NaN threshold behavior, and the full sample
+  denominator. Independently scan the f32/f64 fixtures as the query oracle.
+- [x] Verify stateful masks visit every voxel once in the same grid order and
+  that an empty mask preserves the threshold API's existing result.
+- [x] On the 64³ normal-data fixture, reduce peak live requested heap bytes
+  from 2 MiB to 1 MiB for f32 and 4 MiB to 2 MiB for f64. Whole-volume
+  construction makes one allocation request instead of eighteen.
+- [x] Exercise full/sparse construction and repeated NaN-containing
+  queries in the shared `dvh_queries` benchmark. Keep rank and gamma
+  conversion work open under H-137.
+
 ## H-073 and H-129 — Native RITK DICOM provider [patch]
 
 - [x] Resolve the locked RITK 0.5 dataset and decoder.

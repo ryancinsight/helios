@@ -231,7 +231,7 @@ fn error_accumulate<T: Scalar>(a: &Volume<T>, b: &Volume<T>) -> Result<(T, T, us
 
 fn volume_rmse_value<T: Scalar>(recon: &Volume<T>, truth: &Volume<T>) -> Result<T, HeliosError> {
     let (sq_diff, _sq_ref, n) = error_accumulate(recon, truth)?;
-    Ok((sq_diff * T::from_count_reciprocal(n)).sqrt())
+    Ok((sq_diff * T::from_count(n).recip()).sqrt())
 }
 
 /// Root-mean-square error between raw MVCT intensity volumes.

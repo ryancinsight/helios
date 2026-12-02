@@ -24,6 +24,10 @@ under a Breaking subsection.
 - [patch] Reduce image-quality metrics over borrowed contiguous rows.
   ROI bounds and the variance scaling path are selected once per call,
   leaving scalar intensity and typed dose on the same numerical kernel.
+- [patch] Allocate the retained DVH sample once for whole-volume input and
+  sort non-NaN samples in place. Masked sampling visits borrowed rows.
+  Threshold queries use binary search on the ordered range even when the
+  sample contains NaNs.
 
 ## [helios-imaging 0.3.0]
 

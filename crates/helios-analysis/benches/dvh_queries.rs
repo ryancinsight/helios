@@ -8,6 +8,8 @@
 //! replicated runner can copy the benchmark sources onto earlier revisions.
 #![allow(missing_docs)]
 
+#[path = "metrics/dvh_workloads.rs"]
+mod dvh_workloads;
 #[path = "metrics/roi_statistics.rs"]
 mod roi_statistics;
 
@@ -84,6 +86,7 @@ fn bench_dvh_queries(c: &mut Criterion) {
 criterion_group!(
     benches,
     bench_dvh_queries,
+    dvh_workloads::bench_dvh_workloads,
     roi_statistics::bench_roi_statistics
 );
 criterion_main!(benches);

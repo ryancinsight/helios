@@ -1,5 +1,7 @@
 //! Cumulative dose-volume histogram (DVH).
 
+use std::ops::Range;
+
 use aequitas::systems::si::quantities::{AbsorbedDose, Dimensionless};
 use asclepius::{
     response::radiation::{
@@ -20,15 +22,15 @@ use helios_math::{NumericElement, Scalar};
 pub struct Dvh<T: Scalar> {
     /// Voxel doses, sorted ascending.
     sorted: Vec<AbsorbedDose<T>>,
-    /// Whether the sample contains NaN values that are not ordered by `<`.
-    contains_nan: bool,
+    /// Contiguous range containing the samples ordered by `<` (including infinities).
+    ordered: Range<usize>,
 }
 
 impl<T: Scalar> Dvh<T> {
     /// Build a DVH from every voxel of a dose volume.
     #[must_use]
     pub fn from_volume(dose: &Volume<T>) -> Self {
-        Self::from_volume_masked(dose, |_| true)
+        Self::from_samples(dose.as_slice().iter().copied())
     }
 
     /// Build a **structure-masked** DVH from the voxels of `dose` for which
@@ -47,25 +49,55 @@ impl<T: Scalar> Dvh<T> {
     where
         F: FnMut([usize; 3]) -> bool,
     {
-        let [nx, ny, nz] = dose.grid().dims();
-        let mut sorted = Vec::new();
+        let [_, rows, columns] = dose.grid().dims();
+        let indexed_samples = dose
+            .as_slice()
+            .chunks_exact(rows * columns)
+            .enumerate()
+            .flat_map(|(i, plane)| {
+                plane
+                    .chunks_exact(columns)
+                    .enumerate()
+                    .flat_map(move |(j, row)| {
+                        row.iter()
+                            .copied()
+                            .enumerate()
+                            .map(move |(k, value)| ([i, j, k], value))
+                    })
+            });
+        Self::from_samples(
+            indexed_samples.filter_map(|(index, value)| include(index).then_some(value)),
+        )
+    }
+
+    fn from_samples(samples: impl Iterator<Item = T>) -> Self {
         let mut contains_nan = false;
-        for i in 0..nx {
-            for j in 0..ny {
-                for k in 0..nz {
-                    if include([i, j, k]) {
-                        let value = dose.get(i, j, k).expect("index within grid");
-                        contains_nan |= value.to_f64().is_nan();
-                        sorted.push(AbsorbedDose::from_base(value));
-                    }
-                }
-            }
-        }
-        sorted.sort_by(|a, b| a.as_base().to_f64().total_cmp(&b.as_base().to_f64()));
-        Self {
-            sorted,
-            contains_nan,
-        }
+        let mut sorted: Vec<_> = samples
+            .map(|value| {
+                contains_nan |= value.is_nan();
+                AbsorbedDose::from_base(value)
+            })
+            .collect();
+        let compare = |a: &AbsorbedDose<T>, b: &AbsorbedDose<T>| {
+            a.as_base().to_f64().total_cmp(&b.as_base().to_f64())
+        };
+        let ordered = if contains_nan {
+            // Stable sorting preserves the previous order of distinct f32
+            // NaNs that widen to the same f64 comparison key.
+            sorted.sort_by(compare);
+            let start = sorted
+                .iter()
+                .position(|value| !value.as_base().is_nan())
+                .unwrap_or(sorted.len());
+            let end = start + sorted[start..].partition_point(|value| !value.as_base().is_nan());
+            start..end
+        } else {
+            // Equal comparison keys are bit-identical on the numeric path.
+            // The in-place sort avoids a scratch buffer for ordinary dose data.
+            sorted.sort_unstable_by(compare);
+            0..sorted.len()
+        };
+        Self { sorted, ordered }
     }
 
     /// Number of voxels contributing to the histogram.
@@ -102,19 +134,15 @@ impl<T: Scalar> Dvh<T> {
     /// unrelated scalar physical quantity by accident.
     #[must_use]
     pub fn volume_fraction_at_dose(&self, dose: AbsorbedDose<T>) -> T {
-        // NaN is unordered, so preserve the pre-indexed filter semantics for
-        // invalid samples instead of treating a NaN suffix as qualifying. For
-        // finite and infinite samples, the sorted invariant makes the lower
-        // bound exact and reduces repeated queries from O(n) to O(log n) with
-        // no allocation.
-        let at_least = if dose.as_base().to_f64().is_nan() {
+        // Both signed NaN regions are outside the searched range and still
+        // count in the denominator. A NaN threshold qualifies no samples.
+        let at_least = if dose.as_base().is_nan() {
             0
-        } else if self.contains_nan {
-            self.sorted.iter().filter(|value| **value >= dose).count()
         } else {
-            self.sorted.len() - self.sorted.partition_point(|value| *value < dose)
+            let ordered = &self.sorted[self.ordered.clone()];
+            ordered.len() - ordered.partition_point(|value| *value < dose)
         };
-        T::from_f64(at_least as f64) * T::from_f64(self.sorted.len() as f64).recip()
+        T::from_count(at_least) * T::from_count(self.sorted.len()).recip()
     }
 
     /// Near-rank dose `Dx`: the dose received by at least `fraction` of the
@@ -466,6 +494,99 @@ mod tests {
             nan_dvh.generalized_eud(dimensionless(1.0)),
             Err(ResponseError::InvalidObservation { index: 2, .. })
         ));
+    }
+
+    fn special_dose_samples<T: ShippedScalar>(samples: &[T], bits: impl Fn(T) -> u64) {
+        let zero = T::from_count(0);
+        let grid = VoxelGrid::axis_aligned(
+            [1, 1, samples.len()],
+            [Length::from_unit::<Millimeter>(T::from_count(1)); 3],
+            Point3::new(zero, zero, zero),
+        )
+        .expect("test grid is valid");
+        let volume = Volume::from_shape_fn(grid, |[_, _, k]| samples[k]);
+        let histogram = Dvh::from_volume(&volume);
+        let mut expected = samples.to_vec();
+        expected.sort_by(|a, b| a.to_f64().total_cmp(&b.to_f64()));
+        assert!(histogram
+            .dose_sample()
+            .iter()
+            .map(|dose| bits(dose.into_base()))
+            .eq(expected.into_iter().map(&bits)));
+
+        for threshold in [-T::infinity(), -zero, zero, T::infinity(), T::nan()] {
+            let count = samples.iter().filter(|&&dose| dose >= threshold).count();
+            let fraction = T::from_count(count) * T::from_count(samples.len()).recip();
+            assert_eq!(
+                histogram.volume_fraction_at_dose(AbsorbedDose::from_base(threshold)),
+                fraction
+            );
+        }
+    }
+
+    #[test]
+    fn f32_signed_nans_preserve_sample_bits_and_thresholds() {
+        let mixed = [
+            f32::from_bits(0x7f80_0001),
+            0.0,
+            f32::NEG_INFINITY,
+            f32::from_bits(0xffc0_0001),
+            1.0,
+            f32::from_bits(0xff80_0001),
+            -0.0,
+            f32::INFINITY,
+            f32::from_bits(0x7fc0_0001),
+        ];
+        special_dose_samples(&mixed, |value| u64::from(value.to_bits()));
+        special_dose_samples(&[mixed[8], mixed[1]], |value| u64::from(value.to_bits()));
+        special_dose_samples(&[mixed[3], mixed[1]], |value| u64::from(value.to_bits()));
+        special_dose_samples(&[mixed[8], mixed[3]], |value| u64::from(value.to_bits()));
+        special_dose_samples(
+            &[0.0_f32, f32::NEG_INFINITY, -0.0, f32::INFINITY],
+            |value| u64::from(value.to_bits()),
+        );
+    }
+
+    #[test]
+    fn f64_signed_nans_preserve_sample_bits_and_thresholds() {
+        let mixed = [
+            f64::from_bits(0x7ff0_0000_0000_0002),
+            1.0,
+            f64::NEG_INFINITY,
+            f64::from_bits(0xfff8_0000_0000_0010),
+            0.0,
+            f64::from_bits(0xfff0_0000_0000_0002),
+            -0.0,
+            f64::INFINITY,
+            f64::from_bits(0x7ff8_0000_0000_0010),
+        ];
+        special_dose_samples(&mixed, f64::to_bits);
+        special_dose_samples(&[mixed[8], mixed[1]], f64::to_bits);
+        special_dose_samples(&[mixed[3], mixed[1]], f64::to_bits);
+        special_dose_samples(&[mixed[8], mixed[3]], f64::to_bits);
+        special_dose_samples(&[0.0, f64::NEG_INFINITY, -0.0, f64::INFINITY], f64::to_bits);
+    }
+
+    #[test]
+    fn stateful_mask_visits_one_sample_per_voxel_in_grid_order() {
+        let volume = Volume::from_shape_fn(grid([2, 2, 3]), |[i, j, k]| {
+            <f64 as eunomia::FloatElement>::from_count((i * 2 + j) * 3 + k)
+        });
+        let mut visited = 0;
+        let histogram = Dvh::from_volume_masked(&volume, |index| {
+            assert_eq!(index, [visited / 6, visited / 3 % 2, visited % 3]);
+            visited += 1;
+            visited % 4 == 2
+        });
+        assert_eq!(visited, 12);
+        assert!(histogram
+            .dose_sample()
+            .iter()
+            .map(|value| value.into_base())
+            .eq([1.0, 5.0, 9.0]));
+        assert!(Dvh::from_volume_masked(&volume, |_| false)
+            .volume_fraction_at_dose(AbsorbedDose::from_base(0.0))
+            .is_nan());
     }
 
     #[test]
