@@ -10,6 +10,8 @@
 
 #[path = "metrics/dvh_workloads.rs"]
 mod dvh_workloads;
+#[path = "metrics/gamma_search.rs"]
+mod gamma_search;
 #[path = "metrics/roi_statistics.rs"]
 mod roi_statistics;
 
@@ -87,6 +89,7 @@ criterion_group!(
     benches,
     bench_dvh_queries,
     dvh_workloads::bench_dvh_workloads,
+    gamma_search::bench_gamma_search,
     roi_statistics::bench_roi_statistics
 );
 criterion_main!(benches);

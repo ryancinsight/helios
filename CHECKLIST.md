@@ -58,9 +58,24 @@ Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Ta
 - [x] On the 64³ normal-data fixture, reduce peak live requested heap bytes
   from 2 MiB to 1 MiB for f32 and 4 MiB to 2 MiB for f64. Whole-volume
   construction makes one allocation request instead of eighteen.
-- [x] Exercise full/sparse construction and repeated NaN-containing
-  queries in the shared `dvh_queries` benchmark. Keep rank and gamma
-  conversion work open under H-137.
+- [x] Exercise full/sparse construction and repeated NaN-containing queries
+  in the shared `dvh_queries` benchmark. Track remaining scalar and rank
+  conversions under H-137.
+
+## Gamma search and radius validation
+
+- [x] Share one allocation-free search over borrowed evaluated rows, with
+  normalization specialized at the call site. The output volume remains
+  the only volume allocated by the search.
+- [x] Match an exhaustive world-space oracle in f32 and f64 for both
+  normalizations on anisotropic rotated grids, including a large origin
+  shift and a NaN candidate. Retain the local dose cutoff.
+- [x] Return a typed error on a radius whose voxel count cannot be
+  represented. Clamp representable extents to the grid before indexing.
+- [x] Run the shared benchmark smoke and ABBA/BAAB timings. On the local
+  Apple M4 Max, the distinct-volume global and local cases were
+  2.76–13.93× as fast. Measure self-comparisons separately because the
+  exact-match exit needs no neighbor visits.
 
 ## H-073 and H-129 — Native RITK DICOM provider [patch]
 

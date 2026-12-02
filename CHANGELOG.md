@@ -28,6 +28,10 @@ under a Breaking subsection.
   sort non-NaN samples in place. Masked sampling visits borrowed rows.
   Threshold queries use binary search on the ordered range even when the
   sample contains NaNs.
+- [patch] Seed gamma search at the reference voxel and skip candidates that
+  cannot improve the dose-plus-distance score. Global and local
+  normalization reuse one borrowed-row search. Unrepresentable search
+  radii return a domain error.
 
 ## [helios-imaging 0.3.0]
 

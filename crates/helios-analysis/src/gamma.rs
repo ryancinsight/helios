@@ -20,6 +20,9 @@ use helios_domain::Volume;
 use helios_math::{NumericElement, Scalar};
 use helios_quantities::HeliosError;
 
+mod search;
+use search::GammaSearch;
+
 fn require_positive_finite<T: Scalar>(value: T, field: &'static str) -> Result<(), HeliosError> {
     if !value.is_finite() || value <= <T as NumericElement>::ZERO {
         return Err(HeliosError::InvalidDomainValue {
@@ -44,7 +47,8 @@ fn require_positive_finite<T: Scalar>(value: T, field: &'static str) -> Result<(
 ///
 /// # Errors
 /// Returns [`HeliosError`] if the two volumes do not share an identical grid, or
-/// if any criterion is non-finite or non-positive.
+/// if any criterion is non-finite or non-positive, or the search radius
+/// cannot be represented as a voxel count on the grid.
 pub fn gamma_index_3d<T: Scalar + UnitScalar>(
     reference: &Volume<T>,
     evaluated: &Volume<T>,
@@ -132,58 +136,25 @@ fn gamma_impl<T: Scalar + UnitScalar>(
         }
     }
 
-    let grid = *reference.grid();
-    let [nx, ny, nz] = grid.dims();
-    let spacing = grid.spacing();
-    let zero = <T as NumericElement>::ZERO;
-
-    let inv_dta_sq = (dta_mm * dta_mm).recip();
-    let search_sq = search_radius_mm * search_radius_mm;
-
-    // Per-axis neighborhood radius in voxels covering the search sphere.
-    let radius_vox = |axis: usize| -> usize {
-        (search_radius_mm * spacing[axis].recip()).ceil().to_f64() as usize
+    let search = GammaSearch::new(evaluated, dta_mm, search_radius_mm)?;
+    let inverse_squared_dose = |dose| {
+        let delta = dose_diff_criterion * dose;
+        (delta * delta).recip()
     };
-    let (rx, ry, rz) = (radius_vox(0), radius_vox(1), radius_vox(2));
-
-    Ok(Volume::from_shape_fn(grid, |idx| {
-        let (i, j, k) = (idx[0], idx[1], idx[2]);
-        let world_r = grid.voxel_center(i, j, k);
-        let dose_r = reference.get(i, j, k).expect("reference index within grid");
-
-        // Per-point dose-difference denominator (global constant or local D_r);
-        // low-dose points under local normalization are excluded (gamma 0).
-        let delta_dose = match norm {
-            Norm::Global(d) => dose_diff_criterion * *d.as_base(),
-            Norm::Local { cutoff } => {
-                if dose_r < *cutoff.as_base() {
-                    return zero;
-                }
-                dose_diff_criterion * dose_r
-            }
-        };
-        let inv_dd_sq = (delta_dose * delta_dose).recip();
-
-        let mut best_sq = T::infinity();
-        for ei in i.saturating_sub(rx)..=(i + rx).min(nx - 1) {
-            for ej in j.saturating_sub(ry)..=(j + ry).min(ny - 1) {
-                for ek in k.saturating_sub(rz)..=(k + rz).min(nz - 1) {
-                    let world_e = grid.voxel_center(ei, ej, ek);
-                    let dist_sq = (world_e - world_r).norm_squared();
-                    if dist_sq > search_sq {
-                        continue;
-                    }
-                    let dose_e = evaluated
-                        .get(ei, ej, ek)
-                        .expect("evaluated index within grid");
-                    let dd = dose_e - dose_r;
-                    let gamma_sq = dist_sq * inv_dta_sq + dd * dd * inv_dd_sq;
-                    best_sq = best_sq.min_scalar(gamma_sq);
-                }
-            }
+    let result = match norm {
+        Norm::Global(dose) => {
+            let inverse = inverse_squared_dose(*dose.as_base());
+            search.evaluate(reference, |_| Some(inverse))
         }
-        best_sq.sqrt()
-    }))
+        Norm::Local { cutoff } => search.evaluate(reference, |dose| {
+            if dose < *cutoff.as_base() {
+                None
+            } else {
+                Some(inverse_squared_dose(dose))
+            }
+        }),
+    };
+    Ok(result)
 }
 
 /// Fraction of reference voxels above `dose_threshold` whose gamma is `≤ 1`.
@@ -217,7 +188,7 @@ pub fn gamma_pass_rate<T: Scalar>(
     if evaluated == 0 {
         return one;
     }
-    T::from_f64(passed as f64) * T::from_f64(evaluated as f64).recip()
+    T::from_count(passed) * T::from_count(evaluated).recip()
 }
 
 #[cfg(test)]
