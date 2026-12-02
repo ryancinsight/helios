@@ -10,19 +10,6 @@ TERMA and primary fluence now share the checked attenuation conversion. The ray 
 - Outcome: Verify archive admission through the released Consus reader. Follow the [release scope](docs/adr/0021-release-scope-1-0.md) and `M-interop`. Planning targets for `helios-domain` are 0.2.2, then 0.3.0 proposed for additive capability, then 1.0.0. Verification alone can advance the current version.
 - Acceptance and sequence: [stable-release checklist](CHECKLIST.md#stable-release-checklist).
 
-<a id="H-HDF5-IEEE"></a>
-## H-HDF5-IEEE — Verify exact HDF5 archive representation [patch]
-
-- Status: todo
-- Priority: correctness
-- Milestone: M-release
-- Scope: `helios-domain` storage reader and tests.
-- Acceptance: verified Consus registry provider, representation rejection on
-  both datasets, exact canonical archive bytes and values, and a contiguous
-  read above 64 MiB. Track the gates in [CHECKLIST.md](CHECKLIST.md#h-hdf5-ieee).
-- Evidence: the local candidate passes all 65 domain tests with the published
-  provider. Hosted Helios verification remains pending.
-
 <a id="H-AEQUITAS-050"></a>
 ## H-AEQUITAS-050 — Publish the shared physics providers [major]
 
