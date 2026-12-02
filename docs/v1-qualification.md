@@ -24,14 +24,16 @@ regression test in its owning crate when implementing the fix.
 | Finding | Reproduction at the reviewed source | Target |
 | --- | --- | --- |
 | Invalid ray step becomes a valid integral | `forward_project_ray` on a 16 mm central chord at 0.2 cm⁻¹ returned `Some(0.32)` with a NaN step. `RayMarchPlan` converts the count through a saturating cast. | [H-132](../backlog.md#H-132), [H-130](../backlog.md#H-130) |
+| A positive total hides invalid attenuation | A 4 mm chord through three nodes with μ=[−0.4, 0, +0.8] cm⁻¹ uses two midpoint samples of −0.2 and +0.4 cm⁻¹. `forward_project_ray` returned τ≈0.04. Deposition rejected the same ray before modifying its output. | [H-148](../backlog.md#H-148) |
 | Invalid delivery geometry is treated as a miss | A central leaf with zero source-axis distance (SAD) returned all 2 J/m² through the portal API and a zero-filled deposition volume. `beamlet_ray(...).ok()` erases the invalid-ray error. | [H-140](../backlog.md#H-140) |
 | Unit label and output validation fail at deposition | An incident 2 J/m² over `τ = 0.32` produced `0.5477019258526181` as `AbsorbedDose`, exactly the numeric areal loss `2(1−e⁻⁰·³²)`. A NaN weight returned `Ok` and wrote NaNs into the caller's volume. | [H-141](../backlog.md#H-141) |
+| Deposition accepts an incompatible destination pose | An output volume with the same shape and spacing as the attenuation grid, shifted 30 mm along x, received the same indexwise deposition as the correctly aligned volume. | [H-141](../backlog.md#H-141) |
 | Short Rust prescription silently changes the objective | Two voxels, one beamlet, matrix `[1,1]`, three iterations and step 0.25 produced weight `0.578125` for `[1]` and `0.875` for `[1,1]`. The Rust loop zips slices and leaves the missing residual at zero. | [H-142](../backlog.md#H-142) |
 | CT series assembly loses study identity | Two synthetic CT slices with the same in-plane geometry and different Series and Frame of Reference UIDs stacked into a `[2,2,2]` volume. The frame struct retains geometry and HU only. | [H-143](../backlog.md#H-143) |
 | SSD and NCC accept different physical grids | Identical textured buffers on grids whose world origins differ by 11 mm both returned `[0,0,0]` at zero search radius. Only the fixed dimensions reach the provider. | [H-144](../backlog.md#H-144) |
 | No gamma samples produces a passing fraction | Two zero fields at a 1 Gy cutoff returned `1.0` with no evaluated voxel. This is the documented helper behavior and requires an explicit reporting outcome for the qualification comparison. | [H-146](../backlog.md#H-146) |
 
-## v0.2.2 — qualify the starting cohort
+## v0.2.2–v0.2.9 — qualify the starting cohort
 
 1. Replay the 11 crate receipts from immutable registry artifacts. Use
    sparse index version, yanked status, archive SHA-256, normalized manifest,
@@ -43,14 +45,14 @@ regression test in its owning crate when implementing the fix.
    and [#241](https://github.com/ryancinsight/helios/pull/241) in order. Verify
    what the precision oracles discriminate on each target. An observed glibc
    test maximum supplies evidence for that build and tested input range.
-3. Exercise [H-145](../backlog.md#H-145) on the direct tag and dispatch paths
+3. Exercise [H-145](../backlog.md#H-145) at `v0.2.4` on the direct tag and dispatch paths
    before the first changed crate release. Keep the pending-publish workflow's
    package-specific gate and verify its allowlist against actual manifests.
    A verification-only completion carries forward current manifest versions.
 
-## v0.3.0–v0.3.1 — bound projection, then extend geometry
+## v0.3.0–v0.3.9 — bound projection, then extend geometry
 
-- **First PR, march admission.** In [the solver plan](../crates/helios-solver/src/projector.rs),
+- **March admission, `v0.3.0`–`v0.3.1`.** In [the solver plan](../crates/helios-solver/src/projector.rs),
   distinguish invalid step, invalid extent/count, miss, zero-length contact,
   and a valid nonzero chord. Apply the same checked rule in read-only projection
   and deposition. Check step and request-wide limits before allocation or
@@ -59,7 +61,12 @@ regression test in its owning crate when implementing the fix.
   Retain `ceil` across the 16 mm / 5 mm example (four samples) on f32/f64.
   Derive allowable count from supported precision and workload and capture
   a below-limit/at-limit/over-limit test before freezing the API.
-- **Second PR, caller migration.** Inventory [Radon](../crates/helios-imaging/src/radon.rs),
+- **Physical attenuation, `v0.3.2`.** Use one checked coefficient law with
+  Hyperion for projection and deposition. The signed slab makes an
+  aggregate-only check fail to detect invalid input. Verify the physically
+  typed path and use a separate mathematical contract for any legitimate
+  signed data.
+- **Caller migration, `v0.3.3`.** Inventory [Radon](../crates/helios-imaging/src/radon.rs),
   [SIRT](../crates/helios-imaging/src/sirt.rs),
   [helical acquisition](../crates/helios-simulation/src/acquisition.rs),
   [dose](../crates/helios-simulation/src/dose_accumulation.rs), and
@@ -68,31 +75,31 @@ regression test in its owning crate when implementing the fix.
   for an all-closed or empty batch. Validate SAD, standoff, pitch, gantry
   angle, couch position, and leaf fluence at the typed boundary. Retain
   RITK/Hyperion errors as owned provider causes where they occur.
-- **Third PR, exact traversal.** Finalize [ADR 0019](adr/0019-cell-constant-radiological-path.md)
+- **Exact traversal, `v0.3.5`.** Finalize [ADR 0019](adr/0019-cell-constant-radiological-path.md)
   and test the eight specified cases against analytical lengths, beginning
   with axis-aligned, single-voxel and heterogeneous controls. A uniform
   11-node grid at 2 mm spacing supports a 20 mm node chord and 22 mm cell
   chord. Test both and preserve the existing trilinear convention. Check
   half-line origins, ties at faces/edges/vertices, pose invariance, segment
   order, and allocation-free traversal.
-- **Fourth PR, fan rows.** Specify signed angles and centering in the fan API.
+- **Fan rows, `v0.3.6`.** Specify signed angles and centering in the fan API.
   For source `C + SAD·r(β)` and direction `−cos(γ)·r + sin(γ)·t`, with
   `t = (−sin β, cos β)`, the parallel equivalent is `θ = β + π/2 − γ`,
   `s = SAD·sin(γ)`. Canonicalizing `θ` by a half-turn flips `s`. Compare
   matched full chords and an independent uniform-box oracle. Cover fan
   center and both signed sides, irregular angles, interior sources outside
   the full-chord contract, and the large-SAD parallel limit at fixed offset.
-- **Patch qualification.** Preserve the published-source acquisition matrix
+- **Compatibility qualification, `v0.3.7`–`v0.3.9`.** Preserve the published-source acquisition matrix
   for single-offset forward projection, complete uniform half-turn FBP, and
   sparse/limited-angle SIRT. Use an asymmetric phantom and a signed coordinate
   transform to detect flips. Quantify how the interpolating SIRT backprojection
   behaves against the forward operator with a dot-product diagnostic and
   residual history. Record the algorithm actually supported and retain fan
-  reconstruction as separate work. Include [H-144](../backlog.md#H-144)
-  in the imaging minor if the registration error contract changes, and replay
-  both registration modes during patch qualification.
+  reconstruction as separate work. Implement [H-144](../backlog.md#H-144)
+  at `v0.3.4` and replay both registration modes during compatibility
+  qualification. Account for any registration API change in the crate minor.
 
-## v0.4.0–v0.4.1 — establish absolute dose and independent evidence
+## v0.4.0–v0.4.9 — establish absolute dose and independent evidence
 
 1. Trace each boundary from incident fluence to primary beam removal, local
    energy transfer, and absorbed dose at receiving voxels. Specify material,
@@ -132,7 +139,7 @@ regression test in its owning crate when implementing the fix.
    rights are verified. Freeze the allowed claim or obtain the bounded
    decision under ADR 0021 before moving to the integrated planning gate.
 
-## v0.5.0–v0.5.1 — connect inverse planning to the dose producer
+## v0.5.0–v0.5.9 — connect inverse planning to the dose producer
 
 - At the planning API, use checked shape arithmetic and explicit exact-length
   and finite-value validation for matrix, weights, target and residual. Define
@@ -155,7 +162,7 @@ regression test in its owning crate when implementing the fix.
   beamlet counts, backend, precision, objective trajectory, per-iteration
   allocation count, and peak host/device bytes so the scope is reproducible.
 
-## v0.6.0–v0.7.1 — qualify imaging identity, protocol and bindings
+## v0.6.0–v0.7.9 — qualify imaging identity, protocol and bindings
 
 - Add classic CT admission before RTSTRUCT integration. Preserve the SOP,
   series, and frame identity across sorted slices. Reject mixed identities,
@@ -210,3 +217,24 @@ regression test in its owning crate when implementing the fix.
   after promotion. If promotion stops mid-cohort, retain successful immutable
   receipts, hold dependents, and publish a replacement patch for any version
   that needs correction. Rehearse the recovery path without publishing.
+
+### Package dependency and feature gates
+
+- At the reviewed manifest, Quantities is the shared foundation. Math
+  consumes it. Domain, Physics and Planning then consume Quantities/Math.
+  Solver consumes Domain/Physics, and Imaging/Simulation consume Solver.
+  GPU consumes Domain/Math/Quantities and uses Solver for tests. Python
+  consumes Physics and Planning. Allocator is independent and is used by
+  program/test targets, including internal `xtask`. Generate the exact
+  dependency waves again from normalized release manifests as these edges
+  move. In particular, check the Analysis/Imaging test-only cycle in a
+  registry replay before invoking the publisher.
+- Prove Math with and without `geometry`, Domain in the default/`dicom`/
+  `storage`/combined configurations, and Planning with and without
+  `autodiff`. Verify the Python wheel's actual feature closure separately
+  from Cargo's workspace all-feature build. Record active provider versions
+  and compile one typed cross-crate consumer at each affected series exit.
+- A package receipt pairs the repository sprint with the package name and
+  version, manifest features, source commit, artifact checksum, and
+  exact test run. If a sprint is evidence-only, identify the previously
+  published artifact or candidate source it exercised in the checklist.
