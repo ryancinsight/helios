@@ -43,49 +43,78 @@ fn roi_statistics_values<T: Scalar>(
     max: [usize; 3],
 ) -> (T, T) {
     let zero = <T as NumericElement>::ZERO;
-    let values = roi_values(volume, min, max);
-    let (sum, count, lower, upper) = values.clone().fold(
-        (zero, 0usize, T::infinity(), -T::infinity()),
-        |(sum, n, lower, upper), value| {
+    let dims = volume.grid().dims();
+    let end = std::array::from_fn(|axis| max[axis].min(dims[axis]));
+    if min.into_iter().zip(end).any(|(start, stop)| start >= stop) {
+        return (zero, zero);
+    }
+
+    let samples = volume.as_slice();
+    if min == [0; 3] && end == dims {
+        return roi_moments(samples.iter().copied(), samples.len());
+    }
+
+    let [_, rows, row_len] = dims;
+    let plane_len = rows * row_len;
+    let planes = &samples[min[0] * plane_len..end[0] * plane_len];
+    let row_range = min[1] * row_len..end[1] * row_len;
+    let columns = min[2]..end[2];
+    // Iterate only the clipped row segments in the same i/j/k order as
+    // Volume::get. Replaying this view does not allocate or copy a window.
+    let values = planes
+        .chunks_exact(plane_len)
+        .flat_map(move |plane| plane[row_range.clone()].chunks_exact(row_len))
+        .flat_map(move |row| row[columns.clone()].iter().copied());
+    let count = (end[0] - min[0]) * (end[1] - min[1]) * (end[2] - min[2]);
+    roi_moments(values, count)
+}
+
+fn roi_moments<T: Scalar>(values: impl Iterator<Item = T> + Clone, count: usize) -> (T, T) {
+    let zero = <T as NumericElement>::ZERO;
+    let (sum, lower, upper) = values.clone().fold(
+        (zero, T::infinity(), -T::infinity()),
+        |(sum, lower, upper), value| {
             (
                 sum + value,
-                n + 1,
                 lower.min_scalar(value),
                 upper.max_scalar(value),
             )
         },
     );
-    if count == 0 {
-        return (zero, zero);
-    }
-    // The count conversion rounds once in T through the numeric SSOT.
     let count = T::from_count(count);
     // Keep the existing public mean calculation. The variance needs a more
     // accurate center: a drifting raw sum can place that mean many ULPs away
     // from a narrow sample, making a corrected moment subtraction cancel too.
     let mean = sum * count.recip();
-    let half = T::from_f64(0.5);
+    let half = T::from_count_reciprocal(2);
     let span = upper - lower;
-    let wide = !span.is_finite();
-    // For finite bounds, the midpoint keeps every translated value bounded. If the span
-    // overflows, halve before subtraction; the scaled span then fits. Halving is exact once
-    // the half is normal (|x| >= 2 MIN_POSITIVE); else it rounds, a subnormal intermediate.
-    let anchor = if wide {
-        lower * half + upper * half
+    // Select one translation for the entire reduction. Halving a finite
+    // float is exact when |x| >= 2 MIN_POSITIVE. Below that, it may round
+    // to zero, a subnormal, or MIN_POSITIVE.
+    let std = if span.is_finite() {
+        let anchor = lower + span * half;
+        scaled_std(values, count, mean, [lower, upper], |value| value - anchor)
     } else {
-        lower + span * half
-    };
-    let translated = |value: T| {
-        if wide {
+        let anchor = lower * half + upper * half;
+        scaled_std(values, count, mean, [lower, upper], |value| {
             value * half - anchor * half
-        } else {
-            value - anchor
-        }
+        }) / half
     };
+    (mean, std)
+}
+
+fn scaled_std<T: Scalar>(
+    values: impl Iterator<Item = T> + Clone,
+    count: T,
+    mean: T,
+    [lower, upper]: [T; 2],
+    translated: impl Fn(T) -> T,
+) -> T {
+    let zero = <T as NumericElement>::ZERO;
     let scale = translated(lower).abs().max_scalar(translated(upper).abs());
     if scale == zero {
         // The NaN-ignoring range fold misses a NaN sample; the sum does not.
-        return (mean, if mean.is_nan() { mean } else { zero });
+        return if mean.is_nan() { mean } else { zero };
     }
     // Normalize before averaging: dividing subnormal translated values by n
     // first can erase every contribution, even when their standard deviation
@@ -101,15 +130,7 @@ fn roi_statistics_values<T: Scalar>(
         let residual = normalized(value) - offset;
         residual * residual
     }));
-    let standard_deviation = scale * (squares / count).sqrt();
-    (
-        mean,
-        if wide {
-            standard_deviation / half
-        } else {
-            standard_deviation
-        },
-    )
+    scale * (squares / count).sqrt()
 }
 
 /// Kahan accumulation in the caller's precision, with no widened accumulator.
@@ -125,22 +146,6 @@ fn compensated_sum<T: Scalar>(values: impl Iterator<Item = T>) -> T {
     sum
 }
 
-/// Iterate the included values by copy in the established i/j/k traversal order.
-fn roi_values<T: Scalar>(
-    volume: &Volume<T>,
-    min: [usize; 3],
-    max: [usize; 3],
-) -> impl Iterator<Item = T> + Clone + '_ {
-    // Out-of-grid cells were skipped by `get`; clip the ranges so they are
-    // not traversed in any pass. Reversed/empty ranges remain empty.
-    let dims = volume.grid().dims();
-    let end = std::array::from_fn::<_, 3, _>(|axis| max[axis].min(dims[axis]));
-    (min[0]..end[0]).flat_map(move |i| {
-        (min[1]..end[1])
-            .flat_map(move |j| (min[2]..end[2]).filter_map(move |k| volume.get(i, j, k)))
-    })
-}
-
 /// Mean and population standard deviation over the half-open index box
 /// `[min, max)` of a raw MVCT intensity volume.
 ///
@@ -148,13 +153,16 @@ fn roi_values<T: Scalar>(
 /// [`dose_roi_statistics`] so the physical result retains its Aequitas
 /// `AbsorbedDose` dimension.
 ///
-/// For finite samples with no subnormal intermediate, the standard deviation
-/// does not degrade under a common offset: with `u = T::EPSILON / 2`, `gamma_2
-/// = 2u / (1 - 2u)` and `kappa = sqrt(1 + (m / std)^2)`, where `m` is the mean
-/// minus the anchor (the range midpoint up to rounding), its relative error is
-/// at most `gamma_2 * kappa + 5u`, up to `O(n u^2 + u^2 kappa^2)`. A NaN or
-/// infinite sample makes it NaN (the range ignores NaN, so equal finite samples
-/// return zero only if the sum is not NaN); the mean follows IEEE-754 addition.
+/// For finite samples and normal arithmetic, the centered reduction avoids
+/// cancellation from a common offset. Its first-order relative error estimate
+/// for nonzero noise is `gamma_2 * kappa + 5u`, where `u = T::EPSILON / 2`,
+/// `gamma_2 = 2u / (1 - 2u)`, and `kappa = sqrt(1 + (m / std)^2)` with `m` the
+/// mean relative to the rounded range midpoint. This estimate omits terms of
+/// order `n u^2 + u^2 kappa^2`. For example, at most 2^20 samples in `f32`
+/// or 2^49 in `f64` keep `n u <= 1/16` and the sample count exact. This
+/// estimate is separate from the result contract for larger counts or
+/// subnormal arithmetic. A NaN or infinite sample makes the standard
+/// deviation NaN. The mean follows IEEE-754 addition.
 #[must_use]
 pub fn roi_statistics<T: Scalar>(
     volume: &Volume<T>,
@@ -203,34 +211,27 @@ pub fn contrast_to_noise_ratio<T: Scalar>(signal_mean: T, background_mean: T, no
 
 /// Accumulate `(Σ(a−b)², Σb², n)` over two equally-shaped volumes.
 fn error_accumulate<T: Scalar>(a: &Volume<T>, b: &Volume<T>) -> Result<(T, T, usize), HeliosError> {
-    let da = a.grid().dims();
-    let db = b.grid().dims();
-    if da != db {
+    if a.grid().dims() != b.grid().dims() {
         return Err(HeliosError::InvalidDomainValue {
             field: "image_quality::volume error",
-            value: (db[0] * db[1] * db[2]) as f64,
+            value: <f64 as eunomia::FloatElement>::from_count(b.as_slice().len()),
             reason: "the two volumes must have identical grid dimensions",
         });
     }
     let zero = <T as NumericElement>::ZERO;
     let (mut sq_diff, mut sq_ref) = (zero, zero);
-    for i in 0..da[0] {
-        for j in 0..da[1] {
-            for k in 0..da[2] {
-                let va = a.get(i, j, k).expect("index within grid");
-                let vb = b.get(i, j, k).expect("index within grid");
-                let d = va - vb;
-                sq_diff += d * d;
-                sq_ref += vb * vb;
-            }
-        }
+    let samples = a.as_slice();
+    for (&va, &vb) in samples.iter().zip(b.as_slice()) {
+        let difference = va - vb;
+        sq_diff += difference * difference;
+        sq_ref += vb * vb;
     }
-    Ok((sq_diff, sq_ref, da[0] * da[1] * da[2]))
+    Ok((sq_diff, sq_ref, samples.len()))
 }
 
 fn volume_rmse_value<T: Scalar>(recon: &Volume<T>, truth: &Volume<T>) -> Result<T, HeliosError> {
     let (sq_diff, _sq_ref, n) = error_accumulate(recon, truth)?;
-    Ok((sq_diff * T::from_f64(n as f64).recip()).sqrt())
+    Ok((sq_diff * T::from_count_reciprocal(n)).sqrt())
 }
 
 /// Root-mean-square error between raw MVCT intensity volumes.
@@ -353,11 +354,14 @@ mod tests {
 
     #[test]
     fn rmse_is_zero_for_identical_and_equals_constant_offset() {
-        let truth = Volume::from_shape_fn(grid([2, 2, 2]), |idx| idx[0] as f64 + idx[1] as f64);
+        let truth = Volume::from_shape_fn(grid([2, 2, 2]), |[i, j, _]| {
+            <f64 as eunomia::FloatElement>::from_count(i + j)
+        });
         assert_relative_eq!(volume_rmse(&truth, &truth).unwrap(), 0.0, epsilon = 1e-15);
         // Uniform +0.5 offset → RMSE = 0.5.
-        let shifted =
-            Volume::from_shape_fn(grid([2, 2, 2]), |idx| idx[0] as f64 + idx[1] as f64 + 0.5);
+        let shifted = Volume::from_shape_fn(grid([2, 2, 2]), |[i, j, _]| {
+            <f64 as eunomia::FloatElement>::from_count(i + j) + 0.5
+        });
         assert_relative_eq!(volume_rmse(&shifted, &truth).unwrap(), 0.5, epsilon = 1e-14);
     }
 
@@ -401,21 +405,21 @@ mod tests {
     /// two squared deviations, a division, and a square root -- a handful of
     /// roundings. Michelson contrast of `(3, 1)` is one subtraction over one
     /// addition. Sixteen ulps of `T` bounds either chain.
-    const METRIC_ULPS: f64 = 16.0;
+    const METRIC_ULPS: usize = 16;
 
     /// Asserts the ROI metrics in one scalar width.
     fn roi_metrics_match_closed_form<T: ShippedScalar>() {
-        let zero = T::from_f64(0.0);
-        let unit = T::from_f64(1.0);
+        let zero = T::from_count(0);
+        let unit = T::from_count(1);
         let grid = VoxelGrid::<T>::axis_aligned(
             [1, 1, 2],
             [Length::from_unit::<Millimeter>(unit); 3],
             Point3::new(zero, zero, zero),
         )
         .expect("valid axis-aligned grid");
-        let volume = Volume::from_shape_vec(grid, vec![T::from_f64(2.0), T::from_f64(4.0)])
+        let volume = Volume::from_shape_vec(grid, vec![T::from_count(2), T::from_count(4)])
             .expect("two values for a two-voxel grid");
-        let tolerance = T::EPSILON * T::from_f64(METRIC_ULPS);
+        let tolerance = T::EPSILON * T::from_count(METRIC_ULPS);
 
         // std({2, 4}) = 1 exactly.
         let stats = roi_statistics(&volume, [0, 0, 0], [1, 1, 2]);
@@ -423,8 +427,8 @@ mod tests {
 
         // (3 - 1) / (3 + 1) = 0.5 exactly.
         assert_relative_eq!(
-            michelson_contrast(T::from_f64(3.0), unit),
-            T::from_f64(0.5),
+            michelson_contrast(T::from_count(3), unit),
+            T::from_count_reciprocal(2),
             max_relative = tolerance
         );
 

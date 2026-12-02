@@ -18,7 +18,7 @@ fn translated_pair_preserves_noise<T: ShippedScalar>(offset: T, separation: T) {
         // A balanced sample of a and a+d has mean a+d/2 and population
         // standard deviation |d|/2. The chosen standard deviations are
         // binary-exact. A one-ULP midpoint rounds to the even endpoint.
-        let half = T::from_f64(0.5);
+        let half = T::from_count_reciprocal(2);
         let expected_mean = offset + separation * half;
         let expected_std = separation.abs() * half;
         let actual = roi_statistics(&volume, [0; 3], dims);
@@ -65,18 +65,49 @@ fn roi_bounds_keep_empty_singleton_and_clipped_contracts() {
     assert_eq!((pair.mean, pair.std), (6.5, 0.5));
 }
 
-#[test]
-fn adjacent_decimal_values_keep_noise_across_a_volume() {
+fn adjacent_decimal_noise<T: ShippedScalar>(offset: T, step: T, expected: T) {
     let grid = unit_grid([16; 3]);
-    let step = f32::from_bits(0x3dcc_ccce) - f32::from_bits(0x3dcc_cccd);
-    for offset in [0.0, f32::from_bits(0x3dcc_cccd)] {
+    for offset in [T::from_count(0), offset] {
         let volume = Volume::from_shape_fn(grid, |[_, _, k]| [offset, offset + step][k % 2]);
-        let expected = f32::from_bits(0x3180_0000);
         let intensity = roi_statistics(&volume, [0; 3], [16; 3]);
         assert_eq!(intensity.std, expected);
         let dose = dose_roi_statistics(&volume, [0; 3], [16; 3]);
         assert_eq!(dose.std.into_base(), expected);
     }
+}
+
+#[test]
+fn adjacent_decimal_f32() {
+    let lower = 0.1_f32;
+    let step = f32::from_bits(lower.to_bits() + 1) - lower;
+    adjacent_decimal_noise(lower, step, step * 0.5);
+}
+
+#[test]
+fn adjacent_decimal_f64() {
+    let lower = 0.1_f64;
+    let step = f64::from_bits(lower.to_bits() + 1) - lower;
+    adjacent_decimal_noise(lower, step, step * 0.5);
+}
+
+fn clipped_multirow_window<T: ShippedScalar>() {
+    let volume = Volume::from_shape_fn(unit_grid([4, 5, 6]), |[i, j, k]| {
+        if i >= 1 && (1..4).contains(&j) && (1..5).contains(&k) {
+            T::from_count(2 + 2 * ((i + j + k) % 2))
+        } else {
+            T::from_count(1000)
+        }
+    });
+    let stats = roi_statistics(&volume, [1; 3], [usize::MAX, 4, 5]);
+    // The selected rows each alternate {2, 4} across exactly four columns.
+    assert_eq!(stats.mean, T::from_count(3));
+    assert_eq!(stats.std, T::from_count(1));
+}
+
+#[test]
+fn clipped_window_preserves_plane_and_row_boundaries() {
+    clipped_multirow_window::<f32>();
+    clipped_multirow_window::<f64>();
 }
 
 fn symmetric_pair_keeps_finite_mean_and_noise<T: ShippedScalar>(magnitude: T) {
@@ -257,18 +288,21 @@ fn non_finite_samples_propagate_to_nan_noise() {
     non_finite_sample_makes_noise_nan::<f64>();
 }
 
-fn overflowing_span_with_nonzero_anchor_keeps_noise<T: ShippedScalar>(quantum: T) {
-    // The span 8q is 2^128 (f32) or 2^1024 (f64) and overflows; the anchor is -2q.
-    let values = vec![-T::from_count(6) * quantum, T::from_count(2) * quantum];
+fn overflowing_span_noise<T: ShippedScalar>(lower: T, upper: T, expected: T) {
+    assert!(!(upper - lower).is_finite());
+    let values = vec![lower, upper];
     let volume = Volume::from_shape_vec(unit_grid([2, 1, 1]), values).expect("shape");
-    assert_eq!(
-        roi_statistics(&volume, [0; 3], [2, 1, 1]).std,
-        T::from_count(4) * quantum
-    );
+    assert_eq!(roi_statistics(&volume, [0; 3], [2, 1, 1]).std, expected);
 }
 
 #[test]
-fn overflowing_span_keeps_noise() {
-    overflowing_span_with_nonzero_anchor_keeps_noise(2.0_f32.powi(125));
-    overflowing_span_with_nonzero_anchor_keeps_noise(2.0_f64.powi(1021));
+fn overflowing_span_keeps_noise_f32() {
+    let q = 2.0_f32.powi(125);
+    overflowing_span_noise(-6.0 * q, 2.0 * q, 4.0 * q);
+}
+
+#[test]
+fn overflowing_span_keeps_noise_f64() {
+    let q = 2.0_f64.powi(1021);
+    overflowing_span_noise(-7.0 * q, 3.0 * q, 5.0 * q);
 }

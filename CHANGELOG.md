@@ -14,7 +14,16 @@ under a Breaking subsection.
 ### Fixed
 
 - [patch] Preserve ROI noise under a common intensity or dose offset. A NaN
-  or infinite sample now gives a NaN standard deviation, not zero.
+  or infinite sample gives a NaN standard deviation. Scaled accumulation
+  also preserves representable noise when raw squares or the sample span
+  overflow. In `f32`, `[1e20, -1e20]` gives `1e20` and `[-MAX, MAX, 0]`
+  gives approximately `2.7783938e38`.
+
+### Performance
+
+- [patch] Reduce image-quality metrics over borrowed contiguous rows.
+  ROI bounds and the variance scaling path are selected once per call,
+  leaving scalar intensity and typed dose on the same numerical kernel.
 
 ## [helios-imaging 0.3.0]
 

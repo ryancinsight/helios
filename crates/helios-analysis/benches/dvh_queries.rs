@@ -4,7 +4,12 @@
 //! values directly from the sorted sample. The production arm measures the
 //! public query used by plan metrics. Both arms execute the same fixed query
 //! workload and retain the accumulated value so Criterion cannot elide it.
+//! The same executable also runs separate ROI statistics groups so the
+//! replicated runner can copy the benchmark sources onto earlier revisions.
 #![allow(missing_docs)]
+
+#[path = "metrics/roi_statistics.rs"]
+mod roi_statistics;
 
 // Programs allocate through Mnemosyne (ADR 0018).
 helios_allocator::install_global_allocator!();
@@ -76,5 +81,9 @@ fn bench_dvh_queries(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_dvh_queries);
+criterion_group!(
+    benches,
+    bench_dvh_queries,
+    roi_statistics::bench_roi_statistics
+);
 criterion_main!(benches);

@@ -18,6 +18,17 @@ resolve from crates.io. The all-feature workspace builds, and the 115
 focused domain, imaging, and planning tests pass. The release checklist
 tracks publication and the fresh-consumer tests.
 
+The v0.2.2 archive inventory verifies fourteen cached packages: eleven
+from [v0.2.0](https://github.com/ryancinsight/helios/tree/v0.2.0), plus
+[Allocator 0.1.0](https://github.com/ryancinsight/helios/tree/crate-helios-allocator-v0.1.0),
+[Domain 0.2.1](https://github.com/ryancinsight/helios/tree/helios-domain-v0.2.1)
+and [Solver 0.2.1](https://github.com/ryancinsight/helios/tree/helios-solver-v0.2.1).
+Each cached sparse-index checksum matches the archive SHA-256. Each embedded
+`.cargo_vcs_info.json` revision agrees with its GitHub source tag. Package
+versions, features and normalized dependency requirements match the
+corresponding source manifests. The live Imaging 0.3.0 and PyPI checks
+remain separate.
+
 ## Aequitas 0.4 and native CT release
 
 The registry manifests use RITK DICOM 0.5 and the reviewed Aequitas 0.4

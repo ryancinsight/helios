@@ -18,6 +18,8 @@ Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Ta
 ## Release target 0.2.0
 
 - [x] [major] Align the provider requirements for the 11 affected crates.
+- [x] [patch] Complete the v0.2.2 archive and source-tag inventory across
+  fourteen cached packages. [Package evidence](gap_audit.md#aequitas-05-and-leto-052)
 - [ ] [major] Verify the exact registry lock and required hosted checks.
 - [ ] [major] Verify all archives, the standalone Chrono-free registry graph,
   and the native DICOM and registration value tests.
@@ -26,6 +28,25 @@ Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Ta
 
 - [x] [patch] Verify the native DICOM cutover and Aequitas 0.4 package graph.
 - [x] [patch] Verify the exact merged workspace, publish, and test a fresh consumer.
+
+## ROI numerics and traversal
+
+- [x] H-133 state the verified sample-count range and document scaled
+  variance when raw squares or the span overflow.
+- [x] H-134 retain independent f32/f64 fixtures for adjacent translated
+  samples and an overflowing span. Exercise clipped multi-row/plane windows.
+  Removing the midpoint or omitting the wide-route anchor halving fails
+  the corresponding test in both precisions.
+- [x] H-135 use provider-native count conversions in the ROI and
+  image-quality code and fixtures.
+- [x] H-136 compare full and interior crops of 8³, 32³ and 128³ volumes in
+  both precisions. On the local arm64 macOS host, the ABBA/BAAB run with
+  identical Criterion sources measured 2.20–2.97× speedup versus the
+  centered implementation. The historical one-pass reference is a timing
+  control. The production reduction keeps centered and compensated arithmetic.
+- [x] Execute the ROI groups in `cargo bench -p helios-analysis --bench
+  dvh_queries -- --test`, the existing CI-smoked target that can replay the
+  same benchmark sources on earlier revisions.
 
 ## H-073 and H-129 — Native RITK DICOM provider [patch]
 
