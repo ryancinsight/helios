@@ -1,5 +1,8 @@
 # Helios Checklist (tactical)
 
+[Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
+
+
 ## helios-solver 0.2.1
 
 - [x] [patch] Share the checked cm⁻¹ conversion and use dimensioned ray steps for radiation deposition and primary fluence. Verify analytic slab and invalid-input cases in the solver suite.
