@@ -222,9 +222,36 @@ mod tests {
         T::EPSILON / T::from_f64(2.0)
     }
 
-    /// Assumed relative error of `exp`, in `u`: "a few ulps", since IEEE 754
-    /// does not require it correctly rounded.
-    const EXP_ROUNDINGS: f64 = 4.0;
+    /// Maximum error of the platform `exp` and `expf`, in ulps of the exact
+    /// result: 1.
+    ///
+    /// Source: `sysdeps/x86_64/fpu/libm-test-ulps` of glibc, tags
+    /// `glibc-2.35` and `glibc-2.39`, entry `Function: "exp":` with
+    /// `double: 1` and `float: 1`. By `math/README.libm-test` (section on
+    /// `libm-test-ulps`) each entry is the largest deviation in ulps the glibc
+    /// math tests accept for that function before reporting a failure, and
+    /// `ulp` in `math/libm-test-support.c` measures it against
+    /// `2^(ilogb(v) - p + 1)` for the exact value `v` at `p` significand bits.
+    /// It is a tested maximum over that suite's inputs, not a proof for every
+    /// argument.
+    ///
+    /// `f64::exp` and `f32::exp` have unspecified precision that varies by
+    /// platform (the `std` documentation of `f64::exp`). This figure is the
+    /// one for the CI host, `ubuntu-latest` on x86-64 (`.github/workflows/ci.yml`);
+    /// the glibc version of that runner image was not read. No published
+    /// maximum was found for the Microsoft C library that local Windows runs
+    /// call or for any other platform, so the tests there check the bounds at
+    /// sampled arguments only.
+    const EXP_MAX_ULPS: f64 = 1.0;
+
+    /// Largest size of one ulp of `T` relative to the value it spaces: for
+    /// `v` in the binade `2^e <= |v| < 2^(e+1)`, `ulp(v) / |v| <= 2^(1-p)`,
+    /// which is `EPSILON = 2u`.
+    const ULP_IN_UNIT_ROUNDOFFS: f64 = 2.0;
+
+    /// Relative error of `exp`, in `u`: `EXP_MAX_ULPS` ulps at their largest
+    /// relative size.
+    const EXP_ROUNDINGS: f64 = EXP_MAX_ULPS * ULP_IN_UNIT_ROUNDOFFS;
 
     /// Roundings of one segment's optical depth that do not scale with the
     /// segment count, 7 in all:
@@ -285,8 +312,8 @@ mod tests {
     /// worst case by a relative `k u`, second order in `u`. Here `k` is the
     /// coefficient of `u` in this function's result. At the central beam of
     /// `ray_deposition_conserves_absorbed_energy` (64 segments, `tau = 0.08`,
-    /// conditioning 7.25, no pose) `k` is 215.5, so the shortfall is about
-    /// `1.28e-5` of the bound in `f32` and `2.4e-14` in `f64`
+    /// conditioning 7.25, no pose) `k` is 191.5, so the shortfall is about
+    /// `1.14e-5` of the bound in `f32` and `2.1e-14` in `f64`
     /// (`kernel_error_note_figures_reproduce` checks them). The bound is not
     /// a rigorous upper bound.
     fn kernel_total_error<T: ShippedScalar>(
@@ -330,22 +357,22 @@ mod tests {
             + closed_form_error(tau)
     }
 
-    /// Half unit of the last printed digit of `k = 215.5` in the
+    /// Half unit of the last printed digit of `k = 191.5` in the
     /// [`kernel_total_error`] note, relative to `k`.
-    const K_NOTE_HALF_UNIT: f64 = 0.05 / 215.5;
+    const K_NOTE_HALF_UNIT: f64 = 0.05 / 191.5;
 
     /// Half unit of the last printed digit of the note's `f32` figure
-    /// `1.28e-5`, relative to it.
-    const F32_FIGURE_HALF_UNIT: f64 = 0.005 / 1.28;
+    /// `1.14e-5`, relative to it.
+    const F32_FIGURE_HALF_UNIT: f64 = 0.005 / 1.14;
 
     /// Half unit of the last printed digit of the note's `f64` figure
-    /// `2.4e-14`, relative to it.
-    const F64_FIGURE_HALF_UNIT: f64 = 0.05 / 2.4;
+    /// `2.1e-14`, relative to it.
+    const F64_FIGURE_HALF_UNIT: f64 = 0.05 / 2.1;
 
     /// Asserts the note's figures on `kernel_total_error` for the central beam
-    /// of `ray_deposition_conserves_absorbed_energy`: `k = 215.5` and the
+    /// of `ray_deposition_conserves_absorbed_energy`: `k = 191.5` and the
     /// bound `k u` equal to `figure`, each within the half unit of its last
-    /// printed digit (`figure_half_unit`, relative). The coefficient is 215.524124 to six decimal
+    /// printed digit (`figure_half_unit`, relative). The coefficient is 191.510792 to six decimal
     /// places, so rounding it to one decimal leaves ample room for scalar
     /// roundoff at both tested precisions.
     fn kernel_error_note_figures_reproduce<T: ShippedScalar>(figure: f64, figure_half_unit: f64) {
@@ -353,7 +380,7 @@ mod tests {
         let bound = kernel_total_error(64, T::from_f64(0.08), central_beam_conditioning(), zero);
         assert_relative_eq!(
             bound / unit_roundoff::<T>(),
-            T::from_f64(215.5),
+            T::from_f64(191.5),
             epsilon = zero,
             max_relative = T::from_f64(K_NOTE_HALF_UNIT)
         );
@@ -367,12 +394,12 @@ mod tests {
 
     #[test]
     fn kernel_error_note_figures_reproduce_in_single_precision() {
-        kernel_error_note_figures_reproduce::<f32>(1.28e-5, F32_FIGURE_HALF_UNIT);
+        kernel_error_note_figures_reproduce::<f32>(1.14e-5, F32_FIGURE_HALF_UNIT);
     }
 
     #[test]
     fn kernel_error_note_figures_reproduce_in_double_precision() {
-        kernel_error_note_figures_reproduce::<f64>(2.4e-14, F64_FIGURE_HALF_UNIT);
+        kernel_error_note_figures_reproduce::<f64>(2.1e-14, F64_FIGURE_HALF_UNIT);
     }
 
     #[test]
@@ -836,8 +863,9 @@ mod tests {
     /// `e^{−τ} − e^{−(τ+μΔ)} = e^{−τ}(1 − e^{−0.12}) = 0.1131·e^{−τ}`, so the
     /// relative error of the two transmissions is amplified by `1/0.1131 ≈ 8.8`.
     /// Each transmission carries the accumulated optical depth (up to seven
-    /// `checked_add`s summing to 0.84, ≲4.2 ulps absolute) plus `exp`, which
-    /// IEEE 754 does not require correctly rounded (≈2 ulps): ≈6.2 ulps, doubled
+    /// `checked_add`s summing to 0.84, ≲4.2 ulps absolute) plus `exp`, taken as
+    /// 2 ulps, twice the tested glibc maximum at `EXP_MAX_ULPS` (a margin for
+    /// platforms with no published figure): ≈6.2 ulps, doubled
     /// for the pair and amplified gives ≈110 ulps at the deepest voxel and
     /// ≈66 at the reference (whose leading transmission is exactly 1). With the
     /// inverse-square factor, the ratio, and the oracle's own `exp` and squaring,

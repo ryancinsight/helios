@@ -464,20 +464,6 @@ H-117).
   computed by slab clipping.
 - **Next step:** claim; derive the line mapping from `radon.rs`.
 
-<a id="H-124"></a>
-### H-124 — cite the libm accuracy behind `EXP_ROUNDINGS` [patch]
-
-- Status: todo; priority: verification; needs: none; basis: `31a990d4132c`; milestone: M-dose-engine
-- **Outcome:** `EXP_ROUNDINGS = 4` in `deposition.rs` is the published
-  maximum-ulp error of the target libm, or a measured table, not an assumed
-  "a few ulps".
-- **Scope:** `exp` enters every deposition bound amplified by
-  `1 / expm1(tau)`, 48u per `exp` at tau = 0.08. The same assumption sits in
-  `deposition.rs` tests at the base revision (judge F3, helios#202).
-- **Acceptance oracle:** the constant's doc cites the accuracy source for the
-  libm that `f64::exp` calls on each CI host, and the bounds hold at it.
-- **Next step:** claim; find the libm maximum-ulp table for `f64::exp`.
-
 <a id="H-125"></a>
 ### H-125 — remove the default absolute floor from the H-122 assertions [patch]
 
