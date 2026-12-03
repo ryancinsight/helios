@@ -5,12 +5,14 @@ use helios_domain::{Volume, VoxelGrid};
 use helios_math::{NumericElement, Point3, Scalar};
 use helios_quantities::HeliosError;
 
+use super::numeric::{Denominator, stable_norm};
+
 pub(super) struct GammaSearch<'a, T: Scalar> {
     grid: VoxelGrid<T>,
     evaluated: &'a [T],
     voxel_radii: [usize; 3],
-    radius_squared: T,
-    inverse_dta_squared: T,
+    radius: T,
+    dta: Denominator<T>,
 }
 
 impl<'a, T: Scalar> GammaSearch<'a, T> {
@@ -19,21 +21,22 @@ impl<'a, T: Scalar> GammaSearch<'a, T> {
         let dims = grid.dims();
         let mut voxel_radii = [0; 3];
         for (axis, (voxel_radius, step)) in voxel_radii.iter_mut().zip(grid.spacing()).enumerate() {
-            let bound = usize::try_from_rounded((radius * step.recip()).ceil()).map_err(|_| {
+            let bound = usize::try_from_rounded((radius / step).ceil()).map_err(|_| {
                 HeliosError::InvalidDomainValue {
                     field: "gamma::search_radius",
                     value: radius.to_f64(),
                     reason: "search radius exceeds the representable voxel count on this grid",
                 }
             })?;
-            *voxel_radius = bound.min(dims[axis] - 1);
+            // A positive quotient can round to zero at extreme scales.
+            *voxel_radius = bound.max(1).min(dims[axis] - 1);
         }
         Ok(Self {
             grid,
             evaluated: evaluated.as_slice(),
             voxel_radii,
-            radius_squared: radius * radius,
-            inverse_dta_squared: (dta * dta).recip(),
+            radius,
+            dta: Denominator::new(dta, <T as NumericElement>::ONE),
         })
     }
 
@@ -41,31 +44,34 @@ impl<'a, T: Scalar> GammaSearch<'a, T> {
     pub(super) fn evaluate(
         &self,
         reference: &Volume<T>,
-        normalization: impl Fn(T) -> Option<T>,
+        normalization: impl Fn(T) -> Option<Denominator<T>>,
     ) -> Volume<T> {
         let [_, rows, columns] = self.grid.dims();
         let reference = reference.as_slice();
         Volume::from_shape_fn(self.grid, |[i, j, k]| {
             let offset = (i * rows + j) * columns + k;
             let dose = reference[offset];
-            normalization(dose).map_or(<T as NumericElement>::ZERO, |inverse_dose_squared| {
-                self.minimum_at([i, j, k], offset, dose, inverse_dose_squared)
+            normalization(dose).map_or(<T as NumericElement>::ZERO, |denominator| {
+                self.minimum_at([i, j, k], offset, dose, denominator)
             })
         })
     }
 
-    fn minimum_at(&self, index: [usize; 3], offset: usize, dose: T, inverse_dose_squared: T) -> T {
+    fn minimum_at(
+        &self,
+        index: [usize; 3],
+        offset: usize,
+        dose: T,
+        denominator: Denominator<T>,
+    ) -> T {
         let [i, j, k] = index;
         let world = self.grid.voxel_center(i, j, k);
-        let dose_cost = |evaluated: T| {
-            let difference = evaluated - dose;
-            difference * difference * inverse_dose_squared
-        };
-        // The same voxel is always in the neighborhood. Use the ordinary
-        // spatial calculation for the seed so non-finite positions and scales
-        // retain the same behavior as every other candidate.
-        let mut best =
-            T::infinity().min_scalar(self.score(world, world, dose_cost(self.evaluated[offset])));
+        if !dose.is_finite() || !world.x.is_finite() || !world.y.is_finite() || !world.z.is_finite() {
+            return T::infinity();
+        }
+        let dose_cost = |evaluated: T| denominator.difference(evaluated, dose);
+        // Finite co-located positions have exactly zero spatial residual.
+        let mut best = dose_cost(self.evaluated[offset]);
         if best == <T as NumericElement>::ZERO {
             return best;
         }
@@ -86,8 +92,8 @@ impl<'a, T: Scalar> GammaSearch<'a, T> {
                 let candidates = &self.evaluated[row + *range_k.start()..=row + *range_k.end()];
                 for (ek, &candidate) in range_k.clone().zip(candidates) {
                     let lower_bound = dose_cost(candidate);
-                    // The spatial contribution is nonnegative. A NaN does
-                    // not satisfy this bound and reaches the ordinary scorer.
+                    // The combined norm is at least its dose component,
+                    // including after rounding. Invalid candidates cost infinity.
                     if lower_bound >= best {
                         continue;
                     }
@@ -96,15 +102,19 @@ impl<'a, T: Scalar> GammaSearch<'a, T> {
                 }
             }
         }
-        best.sqrt()
+        best
     }
 
     fn score(&self, reference: Point3<T>, evaluated: Point3<T>, dose_cost: T) -> T {
-        let distance_squared = (evaluated - reference).norm_squared();
-        if distance_squared > self.radius_squared {
+        let distance = stable_norm([
+            evaluated.x - reference.x,
+            evaluated.y - reference.y,
+            evaluated.z - reference.z,
+        ]);
+        if distance > self.radius {
             T::infinity()
         } else {
-            distance_squared * self.inverse_dta_squared + dose_cost
+            stable_norm([dose_cost, self.dta.ratio(distance, 0)])
         }
     }
 }
