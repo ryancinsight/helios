@@ -99,7 +99,11 @@ fn verify_search<T: ShippedScalar>() {
                 }
                 minimum.sqrt()
             });
-            assert_eq!(actual.as_slice(), expected.as_slice());
+            // The ordinary-scale oracle deliberately retains the previous
+            // operation order. The stable scorer need not be bit-identical.
+            for (&got, &want) in actual.as_slice().iter().zip(expected.as_slice()) {
+                assert!((got - want).abs() <= T::EPSILON * T::from_count(32) * want.max_scalar(one));
+            }
         }
     }
 }
@@ -151,4 +155,117 @@ fn unrepresentable_search_radius_returns_an_error() {
             })
         ));
     }
+}
+
+
+// Dyadic fixtures have analytically exact normalized dose ratios. They
+// exercise the public API rather than repeating the production scorer.
+fn verify_numeric_range<T: ShippedScalar>(exponent: i32, top_exponent: i32) {
+    let zero = T::from_count(0);
+    let one = T::from_count(1);
+    let two = T::from_count(2);
+    let quarter = T::from_count_reciprocal(4);
+    let criterion = T::from_count_reciprocal(32);
+    let increment = T::from_count_reciprocal(128);
+    let length = Length::from_unit::<Millimeter>(one);
+    let grid = VoxelGrid::axis_aligned([1; 3], [length; 3], Point3::new(zero, zero, zero))
+        .expect("valid grid");
+    let check = |r: T, e: T, c: T, expected: T| {
+        let reference = Volume::from_shape_fn(grid, |_| r);
+        let evaluated = Volume::from_shape_fn(grid, |_| e);
+        for result in [
+            gamma_index_3d(
+                &reference,
+                &evaluated,
+                c,
+                length,
+                AbsorbedDose::from_base(r),
+                length,
+            ),
+            gamma_index_3d_local(
+                &reference,
+                &evaluated,
+                c,
+                length,
+                AbsorbedDose::from_base(r),
+                length,
+            ),
+        ] {
+            let actual = result.expect("valid criteria").as_slice()[0];
+            assert_eq!(actual, expected);
+        }
+    };
+    for power in [-exponent, 0, exponent] {
+        let scale = one.scale_binary(power);
+        check(scale, scale * (one + increment), criterion, quarter);
+        check(scale, scale, criterion, zero);
+        // c*D underflows or overflows; the quotient itself is representable.
+        check(scale, scale * two, scale, one.scale_binary(-power));
+    }
+    // Subtraction of finite opposite-sign operands overflows, but gamma is 2.
+    let largest_power = one.scale_binary(top_exponent);
+    check(largest_power, -largest_power, one, two);
+}
+
+#[test]
+fn stable_dose_range_f32() {
+    verify_numeric_range::<f32>(100, 127);
+}
+
+#[test]
+fn stable_dose_range_f64() {
+    verify_numeric_range::<f64>(700, 1023);
+}
+
+fn verify_spatial_range<T: ShippedScalar>(exponent: i32) {
+    let zero = T::from_count(0);
+    let one = T::from_count(1);
+    let two = T::from_count(2);
+    let half = T::from_count_reciprocal(2);
+    let quarter = T::from_count_reciprocal(4);
+    for power in [-exponent, 0, exponent] {
+        let spacing = one.scale_binary(power);
+        let step = Length::from_unit::<Millimeter>(spacing);
+        let dta = Length::from_unit::<Millimeter>(spacing * two);
+        let grid = VoxelGrid::axis_aligned([2, 1, 1], [step; 3], Point3::new(zero, zero, zero))
+            .expect("valid grid");
+        let reference = Volume::from_shape_fn(grid, |_| one);
+        let evaluated = Volume::from_shape_fn(grid, |[i, _, _]| if i == 0 { two } else { one });
+        for (radius, expected) in [
+            (step, half),
+            (Length::from_unit::<Millimeter>(spacing * half), T::from_count(4)),
+        ] {
+            for result in [
+                gamma_index_3d(
+                    &reference,
+                    &evaluated,
+                    quarter,
+                    dta,
+                    AbsorbedDose::from_base(one),
+                    radius,
+                ),
+                gamma_index_3d_local(
+                    &reference,
+                    &evaluated,
+                    quarter,
+                    dta,
+                    AbsorbedDose::from_base(one),
+                    radius,
+                ),
+            ] {
+                let actual = result.expect("valid criteria").as_slice()[0];
+                assert!((actual - expected).abs() <= T::EPSILON * T::from_count(16) * expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn stable_spatial_range_f32() {
+    verify_spatial_range::<f32>(100);
+}
+
+#[test]
+fn stable_spatial_range_f64() {
+    verify_spatial_range::<f64>(700);
 }
