@@ -4,7 +4,7 @@ use aequitas::systems::si::{
     quantities::{AbsorbedDose, Length},
     units::Millimeter,
 };
-use helios_analysis::{gamma_index_3d, gamma_index_3d_local};
+use helios_analysis::{gamma_index_3d, gamma_index_3d_local, gamma_pass_rate};
 use helios_domain::{Volume, VoxelGrid};
 use helios_math::{Point3, ShippedScalar, UnitQuaternion, Vector3};
 use helios_quantities::HeliosError;
@@ -102,7 +102,9 @@ fn verify_search<T: ShippedScalar>() {
             // The ordinary-scale oracle deliberately retains the previous
             // operation order. The stable scorer need not be bit-identical.
             for (&got, &want) in actual.as_slice().iter().zip(expected.as_slice()) {
-                assert!((got - want).abs() <= T::EPSILON * T::from_count(32) * want.max_scalar(one));
+                assert!(
+                    (got - want).abs() <= T::EPSILON * T::from_count(32) * want.max_scalar(one)
+                );
             }
         }
     }
@@ -233,7 +235,10 @@ fn verify_spatial_range<T: ShippedScalar>(exponent: i32) {
         let evaluated = Volume::from_shape_fn(grid, |[i, _, _]| if i == 0 { two } else { one });
         for (radius, expected) in [
             (step, half),
-            (Length::from_unit::<Millimeter>(spacing * half), T::from_count(4)),
+            (
+                Length::from_unit::<Millimeter>(spacing * half),
+                T::from_count(4),
+            ),
         ] {
             for result in [
                 gamma_index_3d(
@@ -268,4 +273,61 @@ fn stable_spatial_range_f32() {
 #[test]
 fn stable_spatial_range_f64() {
     verify_spatial_range::<f64>(700);
+}
+
+
+#[test]
+fn extreme_dose_pass_rate_and_invalid_candidates() {
+    let unit = Length::from_unit::<Millimeter>(1.0_f32);
+    let grid = VoxelGrid::axis_aligned([2, 1, 1], [unit; 3], Point3::new(0.0, 0.0, 0.0))
+        .expect("valid grid");
+    for scale in [1e-30_f32, 1.0, 1e21] {
+        let reference = Volume::from_shape_fn(grid, |_| scale);
+        for (ratio, expected_rate) in [(1.01, 0.5), (1.06, 0.0)] {
+            // A NaN seed must not prevent discovering a finite neighbor, but
+            // a distance-to-agreement term of one keeps that neighbor failing.
+            let evaluated = Volume::from_shape_fn(grid, |[i, _, _]| {
+                if i == 0 { scale * ratio } else { f32::NAN }
+            });
+            let expected = f64::from((scale * ratio) - scale)
+                / (f64::from(0.03_f32) * f64::from(scale));
+            for result in [
+                gamma_index_3d(
+                    &reference,
+                    &evaluated,
+                    0.03,
+                    unit,
+                    AbsorbedDose::from_base(scale),
+                    unit,
+                ),
+                gamma_index_3d_local(
+                    &reference,
+                    &evaluated,
+                    0.03,
+                    unit,
+                    AbsorbedDose::from_base(scale),
+                    unit,
+                ),
+            ] {
+                let gamma = result.expect("valid criteria");
+                assert!((f64::from(gamma.as_slice()[0]) - expected).abs() < 1e-6);
+                assert!(gamma.as_slice()[1].is_finite() && gamma.as_slice()[1] > 1.0);
+                assert_eq!(
+                    gamma_pass_rate(&gamma, &reference, AbsorbedDose::from_base(scale)),
+                    expected_rate
+                );
+            }
+        }
+        let invalid = Volume::from_shape_fn(grid, |_| f32::NAN);
+        let gamma = gamma_index_3d(
+            &reference,
+            &invalid,
+            0.03,
+            unit,
+            AbsorbedDose::from_base(scale),
+            unit,
+        )
+        .expect("valid criteria");
+        assert!(gamma.as_slice().iter().all(|value| *value == f32::INFINITY));
+    }
 }
