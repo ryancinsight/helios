@@ -5,7 +5,7 @@ use helios_domain::{Volume, VoxelGrid};
 use helios_math::{NumericElement, Point3, Scalar};
 use helios_quantities::HeliosError;
 
-use super::numeric::{stable_norm, Denominator};
+use super::numeric::{Denominator, stable_norm};
 
 pub(super) struct GammaSearch<'a, T: Scalar> {
     grid: VoxelGrid<T>,
@@ -57,7 +57,13 @@ impl<'a, T: Scalar> GammaSearch<'a, T> {
         })
     }
 
-    fn minimum_at(&self, index: [usize; 3], offset: usize, dose: T, denominator: Denominator<T>) -> T {
+    fn minimum_at(
+        &self,
+        index: [usize; 3],
+        offset: usize,
+        dose: T,
+        denominator: Denominator<T>,
+    ) -> T {
         let [i, j, k] = index;
         let world = self.grid.voxel_center(i, j, k);
         if !dose.is_finite() || !world.x.is_finite() || !world.y.is_finite() || !world.z.is_finite() {
