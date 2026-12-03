@@ -2,6 +2,7 @@
 
 [Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
 
+
 ## Radiation segment transport [patch] — complete
 
 TERMA and primary fluence now share the checked attenuation conversion. The ray march supplies the Aequitas segment length used by the Hyperion optical-depth law.
