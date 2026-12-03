@@ -9,8 +9,9 @@ use asclepius::{
     },
     BiologicalResponse, Gamma50, LymanSlope, ResponseError, VolumeEffect,
 };
+use eunomia::convert::IntegerTarget;
 use helios_domain::Volume;
-use helios_math::{NumericElement, Scalar};
+use helios_math::{FloatElement, NumericElement, Scalar};
 
 /// A cumulative dose-volume histogram built from a dose volume.
 ///
@@ -125,7 +126,7 @@ impl<T: Scalar> Dvh<T> {
             AbsorbedDose::from_base(<T as NumericElement>::ZERO),
             |acc, dose| acc + dose,
         );
-        sum / T::from_f64(self.sorted.len() as f64)
+        sum / T::from_count(self.sorted.len())
     }
 
     /// Volume fraction (in `[0, 1]`) receiving **at least** `dose`.
@@ -145,18 +146,28 @@ impl<T: Scalar> Dvh<T> {
         T::from_count(at_least) * T::from_count(self.sorted.len()).recip()
     }
 
-    /// Near-rank dose `Dx`: the dose received by at least `fraction` of the
+    /// Nearest-rank dose `Dx`: the dose received by at least `fraction` of the
     /// volume (`fraction` in `[0, 1]`). `D_1.0` is the minimum dose, `D_0.0` the
     /// maximum. The returned dose retains its Aequitas dimension.
     ///
     /// Nearest-rank (no interpolation): `k = ceil(fraction·n)` hottest voxels
-    /// must meet the threshold, so `Dx` is the `k`-th largest dose.
+    /// must meet the threshold, so `Dx` is the `k`-th largest dose. Fractions
+    /// outside the interval are clamped. A NaN fraction returns a NaN dose.
+    ///
+    /// # Panics
+    /// The histogram must contain at least one dose.
     #[must_use]
     pub fn dose_at_volume_fraction(&self, fraction: T) -> AbsorbedDose<T> {
         let n = self.sorted.len();
-        let frac = fraction.to_f64().clamp(0.0, 1.0);
-        // k hottest voxels; k in [1, n]. k=0 (fraction 0) → hottest voxel.
-        let k = (frac * n as f64).ceil() as usize;
+        assert!(n != 0, "non-empty DVH");
+        if fraction.is_nan() {
+            return AbsorbedDose::from_base(fraction);
+        }
+        let fraction = fraction.clamp(<T as NumericElement>::ZERO, <T as NumericElement>::ONE);
+        // Widen before multiplication to preserve f32 ranks at boundaries.
+        // The clamped rank is bounded by the addressable dose sample length.
+        let rank = fraction.to_f64() * <f64 as FloatElement>::from_count(n);
+        let k = usize::try_from_rounded(rank.ceil()).expect("DVH rank fits in usize");
         let k = k.clamp(1, n);
         self.sorted[n - k]
     }
@@ -166,9 +177,10 @@ impl<T: Scalar> Dvh<T> {
     /// dose gives `0`. Returns `0` when `D₅₀` is zero (no dose to normalize by).
     #[must_use]
     pub fn homogeneity_index(&self) -> T {
-        let d2 = self.dose_at_volume_fraction(T::from_f64(0.02));
-        let d98 = self.dose_at_volume_fraction(T::from_f64(0.98));
-        let d50 = self.dose_at_volume_fraction(T::from_f64(0.5));
+        let hundred = T::from_count(100);
+        let d2 = self.dose_at_volume_fraction(T::from_count(2) / hundred);
+        let d98 = self.dose_at_volume_fraction(T::from_count(98) / hundred);
+        let d50 = self.dose_at_volume_fraction(T::from_count_reciprocal(2));
         if *d50.as_base() <= <T as NumericElement>::ZERO {
             return <T as NumericElement>::ZERO;
         }
@@ -308,11 +320,12 @@ mod tests {
             Point3::new(0.0, 0.0, 0.0),
         )
         .unwrap();
-        let dose = Volume::from_shape_fn(g, |idx| idx[0] as f64);
+        let dose = Volume::from_shape_fn(g, |[i, _, _]| <f64 as FloatElement>::from_count(i));
         let dvh = Dvh::from_volume(&dose);
         assert_relative_eq!(dvh.min().into_base(), 0.0, epsilon = 1e-12);
         assert_relative_eq!(dvh.max().into_base(), 99.0, epsilon = 1e-12);
         assert_relative_eq!(dvh.mean().into_base(), 49.5, epsilon = 1e-12);
+        assert_eq!(dvh.dose_at_volume_fraction(0.013).into_base(), 98.0);
         // Half the volume (50 hottest voxels) receives ≥ dose 50 (values 50..99).
         assert_relative_eq!(
             dvh.dose_at_volume_fraction(0.5).into_base(),
@@ -325,6 +338,26 @@ mod tests {
             0.5,
             epsilon = 1e-12
         );
+    }
+
+    #[test]
+    fn nearest_rank_preserves_f32_boundaries_and_propagates_nan() {
+        let dvh = Dvh::from_samples((0..100).map(<f32 as FloatElement>::from_count));
+        // 0.98f32 is slightly above 0.98. Widening before multiplying
+        // selects the 99th hottest voxel, rather than the 98th.
+        assert_eq!(dvh.dose_at_volume_fraction(0.98).into_base(), 1.0);
+        assert_eq!(dvh.dose_at_volume_fraction(f32::INFINITY).into_base(), 0.0);
+        assert_eq!(
+            dvh.dose_at_volume_fraction(f32::NEG_INFINITY).into_base(),
+            99.0
+        );
+        let nan = f32::from_bits(0xffc0_0321);
+        assert_eq!(
+            dvh.dose_at_volume_fraction(nan).into_base().to_bits(),
+            nan.to_bits()
+        );
+        let dvh = Dvh::from_samples([1.0_f64].into_iter());
+        assert!(dvh.dose_at_volume_fraction(f64::NAN).into_base().is_nan());
     }
 
     #[test]
@@ -351,7 +384,9 @@ mod tests {
 
     #[test]
     fn single_voxel_mask_is_a_point_dvh() {
-        let dose = Volume::from_shape_fn(grid([3, 3, 3]), |idx| (idx[0] + idx[1] + idx[2]) as f64);
+        let dose = Volume::from_shape_fn(grid([3, 3, 3]), |[i, j, k]| {
+            <f64 as FloatElement>::from_count(i + j + k)
+        });
         let point = Dvh::from_volume_masked(&dose, |idx| idx == [2, 2, 2]);
         assert_eq!(point.count(), 1);
         assert_relative_eq!(point.min().into_base(), 6.0, epsilon = 1e-15);
@@ -375,19 +410,20 @@ mod tests {
             Point3::new(0.0, 0.0, 0.0),
         )
         .unwrap();
-        let ramp = Dvh::from_volume(&Volume::from_shape_fn(g, |idx| idx[0] as f64));
+        let ramp = Dvh::from_volume(&Volume::from_shape_fn(g, |[i, _, _]| {
+            <f64 as FloatElement>::from_count(i)
+        }));
         assert_relative_eq!(ramp.homogeneity_index(), 96.0 / 50.0, epsilon = 1e-12);
     }
 
     /// The mean of a uniform volume is a sum of eight identical values divided by
     /// eight, so at most nine roundings separate it from the constant. Sixteen
     /// ulps of `T` bounds that.
-    const UNIFORM_MEAN_ULPS: f64 = 16.0;
+    const UNIFORM_MEAN_ULPS: usize = 16;
 
     /// Asserts the DVH mean of a uniform dose in one scalar width.
     fn dvh_mean_of_a_uniform_dose_is_that_dose<T: ShippedScalar>() {
-        let zero = T::from_f64(0.0);
-        let unit = T::from_f64(1.0);
+        let [zero, unit] = [0, 1].map(T::from_count);
         let grid = VoxelGrid::<T>::axis_aligned(
             [2, 2, 2],
             [Length::from_unit::<Millimeter>(unit); 3],
@@ -401,7 +437,7 @@ mod tests {
         assert_relative_eq!(
             dvh.mean().into_base(),
             unit,
-            max_relative = T::EPSILON * T::from_f64(UNIFORM_MEAN_ULPS)
+            max_relative = T::EPSILON * T::from_count(UNIFORM_MEAN_ULPS)
         );
     }
 
@@ -419,8 +455,8 @@ mod tests {
     fn dvh_geud_reuses_the_sample_and_matches_the_canonical_law() {
         // Heterogeneous dose; the DVH method must equal direct Asclepius
         // evaluation over the identical borrowed sample.
-        let dose = Volume::from_shape_fn(grid([4, 4, 4]), |idx| {
-            1.0 + idx[0] as f64 + 0.5 * idx[1] as f64
+        let dose = Volume::from_shape_fn(grid([4, 4, 4]), |[i, j, _]| {
+            <f64 as FloatElement>::from_count(2 + i * 2 + j) * 0.5
         });
         let dvh = Dvh::from_volume(&dose);
         assert_eq!(dvh.dose_sample().len(), 64);
@@ -449,7 +485,7 @@ mod tests {
             Point3::new(0.0, 0.0, 0.0),
         )
         .expect("grid");
-        let finite = Volume::from_shape_fn(g, |[i, _, _]| i as f64);
+        let finite = Volume::from_shape_fn(g, |[i, _, _]| <f64 as FloatElement>::from_count(i));
         let finite_dvh = Dvh::from_volume(&finite);
         assert_eq!(
             finite_dvh.volume_fraction_at_dose(AbsorbedDose::from_base(-1.0)),

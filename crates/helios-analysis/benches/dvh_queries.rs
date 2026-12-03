@@ -90,6 +90,7 @@ criterion_group!(
     bench_dvh_queries,
     dvh_workloads::bench_dvh_workloads,
     gamma_search::bench_gamma_search,
+    gamma_search::bench_gamma_pass_rate,
     roi_statistics::bench_roi_statistics
 );
 criterion_main!(benches);

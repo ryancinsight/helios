@@ -532,20 +532,27 @@ H-117).
 - **Next step:** claim; profile the sinogram on the basis first, then move the conversion.
 
 <a id="H-137"></a>
-### H-137 — remove the literal and `as` conversions from `dvh.rs` and `gamma.rs` [patch]
+### H-137 — verify DVH ranks and gamma threshold reductions [patch]
 
-- Status: todo; priority: tightening; needs: H-135; basis: `eea6e3f775992f80059a645c079c340a9714ccb8`; milestone: M-dose-engine
-- DVH sampling and repeated threshold lookup now share a numeric builder and
-  search the ordered range even when NaNs are present. See the [DVH checklist](CHECKLIST.md#dvh-construction-and-threshold-lookup).
-  The compatibility path preserves widened total order for NaN payloads and
-  signed zeros. Gamma uses a checked radius conversion and shares a
-  dose-bound search between normalizations. See the
-  [gamma checklist](CHECKLIST.md#gamma-search-and-radius-validation).
-  DVH rank conversion and the remaining scalar conversion audit are open.
-- **Outcome:** with H-135 landed, no `from_f64`, `from_f32`, `from_integer` or numeric `as` cast remains in `crates/helios-analysis/src` or `tests`, and `.to_f64()` remains only at `gamma.rs:27` (the error field, a conversion at ownership exit); counts and literals reach `T` through the trait conversions.
-- **Scope:** `dvh.rs:96, 117` (`as f64` counts), `:131` (`(frac * n as f64).ceil() as usize`, a saturating float-to-count cast: `usize::try_from_rounded(x.ceil())`, eunomia 0.12.1; `dose_at_volume_fraction` keeps its signature, and a NaN `fraction`, which the cast turns silently into the maximum dose, propagates: the function returns `AbsorbedDose::from_base(fraction)` before the conversion, which keeps the signature, as `volume_fraction_at_dose` also special-cases a NaN input (`dvh.rs:105-112`); this is the assumption built on, and a typed `Result` return remains a [major] option for its own item), `:141-143` (decimal thresholds 0.02, 0.98, 0.5: `d2` and `d98` pick sample indices through `ceil(frac * n)`, so the replacement must keep the same index at every boundary the tests pin), test module `:283, :326, :350, :361, :362, :376, :395, :424`; `gamma.rs:145` (`ceil().to_f64() as usize`, `usize::try_from_rounded(x.ceil())`; its error returns `HeliosError::InvalidDomainValue { field: "gamma::search_radius", .. }` from `gamma_impl`, which already returns `Result<_, HeliosError>`), `:220` (counts), test module `:254, :447, :448, :460-463, :470`. The `.to_f64()` conversions out of `T`: `dvh.rs:58, 110` NaN tests (eunomia `NumericElement::is_nan`, `traits/numeric.rs:66`), `:64` sort key (eunomia 0.12.1 has no `T`-native `total_cmp`: order by `partial_cmp` with the NaN case through `is_nan`, or add `total_cmp` upstream), `:129` clamp (`T` ordering); `gamma.rs:27` stays.
-- **Acceptance oracle:** deciding: every converted count and literal goes through the trait conversions, every count produced from a float (`dvh.rs:131`, `gamma.rs:145`) goes through `try_from_rounded` with no fallback: a NaN `fraction` returns a NaN dose (`dose_at_volume_fraction(NaN).into_base().is_nan()`), `dose_at_volume_fraction(0.013)` on the 100-voxel ramp of `linear_ramp_has_known_mean_and_quantiles` (dose = index, f64) is 98.0 (0.013 × 100 = 1.3, k = 2, `sorted[98]`; rounding gives k = 1 and 99.0, so a dropped `.ceil()` fails), and `gamma_index_3d` with `search_radius` 1e30 mm on 1 mm spacing returns `Err(HeliosError::InvalidDomainValue { field: "gamma::search_radius", .. })` by `matches!`, so `unwrap_or(0)`, a saturating sibling and a panic fail them (a NaN fraction then gives the hottest voxel or a panic, not NaN; radius 1e30 gives `Ok` with radius 0 or `usize::MAX`), no conversion helper lives outside eunomia, and `cargo nextest run -p helios-analysis` passes in f32 and f64 with no expected value changed. Form checks (text only): `git grep -n -E 'from_f(32|64)\(|from_integer\(| as (u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64)\b' -- crates/helios-analysis/src crates/helios-analysis/tests` prints nothing (24 lines in `dvh.rs` and `gamma.rs` at the basis, 40 in all); `git grep -n -E '::from_(rounded|floor|truncated)\(' -- crates/helios-analysis/src` prints nothing (the saturating siblings: `usize::from_rounded` returns the hottest voxel for a NaN fraction and `usize::MAX` for radius 1e30; nothing at the basis either); `git grep -n 'try_from_rounded(' -- crates/helios-analysis/src | grep -v 'ceil()'` prints nothing (without `.ceil()` a count of 2.3 becomes 2; it also flags a correct call that rustfmt splits across lines, so the 0.013 row decides at `dvh.rs:131`; at `gamma.rs:145` it is the only check, because dropping `.ceil()` there leaves the gamma values unchanged, derived); `git grep -n -E '\.to_f(32|64)\(\)' -- crates/helios-analysis/src` prints only `gamma.rs:27` (six lines at the basis: `dvh.rs` 58, 64, 110, 129 and `gamma.rs` 27, 145).
-- **Next step:** claim after H-135 merges; replace the NaN tests, the clamp and the casts, and settle the sort key (`partial_cmp` or an upstream `total_cmp`).
+- Status: in review. Priority: tightening. Needs: H-135. Milestone: M-dose-engine.
+- Use Eunomia's count and checked integer conversions for DVH ranks and gamma
+  radii. DVH carries a NaN query through to the returned dose and uses
+  `ceil(fraction × sample_count)` for finite nearest ranks.
+- Preserve two deliberate binary64 conversions in DVH. Widen the fraction
+  before computing rank because f32 multiplication changes ranks at boundaries
+  such as 0.98 on 100 samples. Preserve the widened total-order key and stable
+  ordering of f32 NaN payloads that share that key. Gamma converts invalid
+  scalar values to f64 for typed error diagnostics.
+- The production gamma pass-rate scan reads borrowed contiguous slices on a
+  shared grid. Verify inclusion of an exact threshold, unordered reference
+  doses, gamma equal to one, NaN gamma, and the empty evaluated set in f32
+  and f64. A dimensions check guards the documented shared-grid precondition.
+- **Acceptance:** `D(0.013)` returns 98 for the 100-dose f64 ramp, `D(0.98f32)`
+  returns 1 for the f32 ramp, both scalar widths propagate an input NaN, and
+  an unrepresentable gamma radius returns the typed domain error. The analysis
+  source and tests use Eunomia for count and scalar conversions. Run the
+  [analysis checklist](CHECKLIST.md#analysis-ranks-and-pass-rate) and review
+  the exact-revision hosted gates.
 
 <a id="H-139"></a>
 ### H-139 — convert the two floored sample indices through the checked conversion [patch]

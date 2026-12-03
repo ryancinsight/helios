@@ -59,8 +59,7 @@ Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Ta
   from 2 MiB to 1 MiB for f32 and 4 MiB to 2 MiB for f64. Whole-volume
   construction makes one allocation request instead of eighteen.
 - [x] Exercise full/sparse construction and repeated NaN-containing queries
-  in the shared `dvh_queries` benchmark. Track remaining scalar and rank
-  conversions under H-137.
+  in the shared `dvh_queries` benchmark.
 
 ## Gamma search and radius validation
 
@@ -76,6 +75,18 @@ Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Ta
   Apple M4 Max, the distinct-volume global and local cases were
   2.76–13.93× as fast. Measure self-comparisons separately because the
   exact-match exit needs no neighbor visits.
+
+## Analysis ranks and pass rate
+
+- [x] H-137 check the DVH rank after taking its ceiling and preserve rank
+  rounding in both shipped precisions. A NaN fraction returns a NaN dose.
+- [x] H-137 use Eunomia count conversions in analysis source and fixtures.
+  Preserve the widened DVH rank product and total-order keys.
+- [x] Compare the allocation-free contiguous gamma pass-rate loop with the
+  prior coordinate traversal on the local Apple M4 Max. With identical
+  Criterion sources in ABBA/BAAB order, the 32³ and 128³ cases ran
+  11.96–30.04× as fast across f32, f64, dense and sparse thresholds.
+- [ ] Confirm hosted CI for the exact revision before closing H-137.
 
 ## H-073 and H-129 — Native RITK DICOM provider [patch]
 

@@ -11,6 +11,8 @@
 //! criterion. `γ ≤ 1` passes. With a 3%/2 mm criterion, `Δd = 2 mm` and
 //! `ΔD = 0.03 · D_norm` (global normalization).
 
+use std::cmp::Ordering;
+
 use aequitas::systems::si::{
     quantities::{AbsorbedDose, Length},
     units::Millimeter,
@@ -157,34 +159,42 @@ fn gamma_impl<T: Scalar + UnitScalar>(
     Ok(result)
 }
 
-/// Fraction of reference voxels above `dose_threshold` whose gamma is `≤ 1`.
+/// Fraction of reference voxels at or above `dose_threshold` whose gamma is `≤ 1`.
 ///
 /// `gamma` and `reference` must share a grid (both come from
-/// [`gamma_index_3d`]'s inputs). If no voxel exceeds the threshold the pass rate
-/// is defined as `1` (no failing points).
+/// [`gamma_index_3d`]'s inputs). If no voxels are evaluated the pass rate is `1`.
+/// Unordered dose comparisons are evaluated. An unordered gamma comparison fails.
+///
+/// # Panics
+/// The two volumes must have the same dimensions.
 #[must_use]
 pub fn gamma_pass_rate<T: Scalar>(
     gamma: &Volume<T>,
     reference: &Volume<T>,
     dose_threshold: AbsorbedDose<T>,
 ) -> T {
-    let [nx, ny, nz] = reference.grid().dims();
+    assert_eq!(
+        gamma.grid().dims(),
+        reference.grid().dims(),
+        "shared gamma grid"
+    );
+    let threshold = *dose_threshold.as_base();
     let one = <T as NumericElement>::ONE;
-    let mut evaluated = 0usize;
-    let mut passed = 0usize;
-    for i in 0..nx {
-        for j in 0..ny {
-            for k in 0..nz {
-                if reference.get(i, j, k).expect("index") < *dose_threshold.as_base() {
-                    continue;
-                }
-                evaluated += 1;
-                if gamma.get(i, j, k).expect("index") <= one {
-                    passed += 1;
-                }
-            }
-        }
-    }
+    let (evaluated, passed) = reference.as_slice().iter().zip(gamma.as_slice()).fold(
+        (0, 0),
+        |(evaluated, passed), (dose, &value)| {
+            let included = dose.partial_cmp(&threshold) != Some(Ordering::Less);
+            #[expect(
+                clippy::needless_bitwise_bool,
+                reason = "evaluate both predicates without a branch in the slice reduction"
+            )]
+            let qualifies = included & (value <= one);
+            (
+                evaluated + usize::from(included),
+                passed + usize::from(qualifies),
+            )
+        },
+    );
     if evaluated == 0 {
         return one;
     }
@@ -220,9 +230,46 @@ mod tests {
         AbsorbedDose::from_base(value)
     }
 
+    fn pass_rate_threshold_contract<T: ShippedScalar>() {
+        let [zero, one, two] = [0, 1, 2].map(T::from_count);
+        let nan = T::nan();
+        let grid = VoxelGrid::axis_aligned(
+            [2, 1, 3],
+            [Length::from_unit::<Millimeter>(one); 3],
+            Point3::new(zero, zero, zero),
+        )
+        .expect("valid pass-rate grid");
+        let reference = Volume::from_shape_vec(grid, vec![zero, one, one, two, nan, two])
+            .expect("reference dose shape");
+        let gamma = Volume::from_shape_vec(grid, vec![zero, one, two, nan, zero, -one])
+            .expect("gamma shape");
+        for (threshold, expected) in [
+            (one, T::from_count(3) * T::from_count_reciprocal(5)),
+            (nan, T::from_count(4) * T::from_count_reciprocal(6)),
+        ] {
+            assert_eq!(
+                gamma_pass_rate(&gamma, &reference, AbsorbedDose::from_base(threshold)),
+                expected
+            );
+        }
+        let below = Volume::from_shape_fn(grid, |_| zero);
+        assert_eq!(
+            gamma_pass_rate(&gamma, &below, AbsorbedDose::from_base(one)),
+            one
+        );
+    }
+
+    #[test]
+    fn pass_rate_preserves_inclusion_and_nan_semantics() {
+        pass_rate_threshold_contract::<f32>();
+        pass_rate_threshold_contract::<f64>();
+    }
+
     #[test]
     fn identical_distributions_have_zero_gamma_and_full_pass() {
-        let dose = Volume::from_shape_fn(grid(), |idx| 1.0 + idx[0] as f64);
+        let dose = Volume::from_shape_fn(grid(), |[i, _, _]| {
+            <f64 as helios_math::FloatElement>::from_count(1 + i)
+        });
         let gamma = gamma_index_3d(
             &dose,
             &dose,
@@ -411,12 +458,11 @@ mod tests {
     /// vanish. The result is compared against zero, where a relative bound is
     /// vacuous, so the assertion is absolute; 16 ulps of `T` covers the search
     /// arithmetic that produces the minimum.
-    const SELF_COMPARISON_ULPS: f64 = 16.0;
+    const SELF_COMPARISON_ULPS: usize = 16;
 
     /// Asserts gamma vanishes for a self-comparison in one scalar width.
     fn gamma_of_a_distribution_against_itself_vanishes<T: ShippedScalar>() {
-        let zero = T::from_f64(0.0);
-        let unit = T::from_f64(1.0);
+        let [zero, unit] = [0, 1].map(T::from_count);
         let grid = VoxelGrid::<T>::axis_aligned(
             [3, 3, 3],
             [Length::from_unit::<Millimeter>(unit); 3],
@@ -428,17 +474,17 @@ mod tests {
         let gamma = gamma_index_3d(
             &dose,
             &dose,
-            T::from_f64(0.03),
-            Length::from_unit::<Millimeter>(T::from_f64(2.0)),
-            AbsorbedDose::from_base(T::from_f64(5.0)),
-            Length::from_unit::<Millimeter>(T::from_f64(4.0)),
+            T::from_count(3) / T::from_count(100),
+            Length::from_unit::<Millimeter>(T::from_count(2)),
+            AbsorbedDose::from_base(T::from_count(5)),
+            Length::from_unit::<Millimeter>(T::from_count(4)),
         )
         .expect("valid gamma criteria and matching grids");
 
         assert_relative_eq!(
             gamma.get(1, 1, 1).unwrap(),
             zero,
-            epsilon = T::EPSILON * T::from_f64(SELF_COMPARISON_ULPS)
+            epsilon = T::EPSILON * T::from_count(SELF_COMPARISON_ULPS)
         );
     }
 
