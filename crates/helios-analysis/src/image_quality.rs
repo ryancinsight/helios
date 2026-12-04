@@ -157,8 +157,8 @@ fn roi_values<T: Scalar>(
 /// infinite sample makes it NaN (the range ignores NaN, so equal finite samples
 /// return zero only if the sum is not NaN); the mean follows IEEE-754 addition.
 ///
-/// The `n u^2` term is the fraction `n u` of the `u` that the bound states, so
-/// the bound is stated for `n u <= 2^-4`: at most `2^20` samples in `f32`
+/// The neglected term `n u^2` is of order `n u` relative to the `u` that the
+/// bound states, so the bound is stated for `n u <= 2^-4`: at most `2^20` samples in `f32`
 /// (`u = 2^-24`) and `2^49` in `f64` (`u = 2^-53`). Beyond that count the
 /// bound claims nothing about the neglected term; the count itself converts
 /// exactly up to `2^24` samples in `f32` and `2^53` in `f64`.
