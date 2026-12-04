@@ -1,5 +1,8 @@
 # Helios Backlog (strategic board)
 
+[Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
+
+
 ## Radiation segment transport [patch] — complete
 
 TERMA and primary fluence now share the checked attenuation conversion. The ray march supplies the Aequitas segment length used by the Hyperion optical-depth law.
@@ -463,22 +466,6 @@ H-117).
   derived in the item); a uniform box gives `mu * chord / 10`, with the chord
   computed by slab clipping.
 - **Next step:** claim; derive the line mapping from `radon.rs`.
-
-<a id="H-125"></a>
-### H-125 — remove the default absolute floor from the H-122 assertions [patch]
-
-- Status: todo; priority: verification; needs: none; basis: `59d80a1c9d8f`; milestone: M-dose-engine
-- **Outcome:** each model-bound `assert_relative_eq!` in `deposition.rs` and
-  `projector.rs` passes `epsilon = zero` beside a derived `max_relative`, or a
-  documented derived absolute floor.
-- **Scope:** without `epsilon` an assertion also passes at `diff <= EPSILON`
-  (eunomia `relative_eq.rs`), about 26u relative near 0.077, which masks a
-  bound shrunk below it (helios#207: bound / 32 passed). 15 sites (8 + 7), either shell:
-  `rg -U --pcre2 '(?s)assert_relative_eq!\(((?!epsilon|\);).)*\);' crates/helios-solver/src/deposition.rs crates/helios-solver/src/projector.rs`.
-- **Acceptance oracle:** the command lists no site; a bound / 32 mutant fails each site whose
-  observed error exceeds bound / 32 (zero error cannot fail: eunomia returns equal first); the
-  rest are reported with their ratio, not as killed.
-- **Next step:** claim; add `epsilon = zero`, derive any bound that then fails.
 
 <a id="H-133"></a>
 ### H-133 — state the verified bounds of three ROI standard-deviation statements [patch]

@@ -450,7 +450,7 @@ mod tests {
         let expected = 1.0 - kernel_exp(-0.05 * 1.6_f64);
         // 32 segments at the 0.5 mm step over the 16 mm chord.
         let bound = absorbed_fraction_bound(32, 0.08, central_beam_conditioning());
-        assert_relative_eq!(total, expected, max_relative = bound);
+        assert_relative_eq!(total, expected, epsilon = 0.0, max_relative = bound);
     }
 
     #[test]
@@ -472,11 +472,12 @@ mod tests {
             slab_conditioning(40.0, 56.0),
             ORIENTED_FRAME_ROUNDINGS,
         ) + closed_form_error(0.08);
-        assert_relative_eq!(total, expected, max_relative = total_bound);
+        assert_relative_eq!(total, expected, epsilon = 0.0, max_relative = total_bound);
         // The voxel sum adds one reordering of the 32 positive segment terms.
         assert_relative_eq!(
             dose.sum(),
             expected,
+            epsilon = 0.0,
             max_relative = total_bound + reordered_sum_error::<f64>(32)
         );
     }
@@ -491,7 +492,12 @@ mod tests {
             .expect("valid attenuation volume")
             .into_base();
         // 16 mm / 0.3 mm rounds up to 54 segments.
-        assert_relative_eq!(dose.sum(), total, max_relative = reordered_sum_error(54));
+        assert_relative_eq!(
+            dose.sum(),
+            total,
+            epsilon = 0.0,
+            max_relative = reordered_sum_error(54)
+        );
     }
 
     #[test]
@@ -510,7 +516,7 @@ mod tests {
         let conditioning = central_beam_conditioning();
         let bound = kernel_total_error(4, 0.08, conditioning, 0.0)
             + kernel_total_error(320, 0.08, conditioning, 0.0);
-        assert_relative_eq!(coarse, fine, max_relative = bound);
+        assert_relative_eq!(coarse, fine, epsilon = 0.0, max_relative = bound);
     }
 
     #[test]
@@ -768,7 +774,7 @@ mod tests {
         )
         .expect("valid attenuation volume")
         .into_base();
-        assert_relative_eq!(div, plain, max_relative = large_sad_bound());
+        assert_relative_eq!(div, plain, epsilon = 0.0, max_relative = large_sad_bound());
     }
 
     /// Source-to-axis distance, and focal-point offset, that stand in for
@@ -858,6 +864,7 @@ mod tests {
             assert_relative_eq!(
                 ratio,
                 expected,
+                epsilon = zero,
                 max_relative = T::EPSILON * cast(INVERSE_SQUARE_ULPS)
             );
         }
@@ -975,6 +982,7 @@ mod tests {
             assert_relative_eq!(
                 pdd,
                 expected,
+                epsilon = zero,
                 max_relative = T::EPSILON * cast(DEPTH_DOSE_ULPS)
             );
             // Primary-only transport: no buildup, so the curve only descends.
