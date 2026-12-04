@@ -179,6 +179,9 @@ mod tests {
     use helios_domain::VoxelGrid;
     use helios_math::ShippedScalar;
     use helios_math::{Point3, Vector3};
+    use std::num::NonZeroUsize;
+    use std::ops::RangeInclusive;
+    use std::thread;
 
     /// Node-box extent of the 9-voxel, 2 mm cube along each axis.
     const CUBE_EXTENT_MM: f64 = 16.0;
@@ -234,10 +237,18 @@ mod tests {
     ///
     /// The kernel (`transmission()` of `hyperion-transport`) and the generic
     /// references call `eunomia`'s `FloatElement::exp`, which is `libm::exp`
-    /// for `f64` and `libm::expf` for `f32` (crate `libm`, a pure-Rust port of
-    /// FreeBSD `e_exp.c` and `e_expf.c`; versions as in the committed
-    /// `Cargo.lock`). No platform C library is called, so no libc figure
-    /// applies on any host, the CI runner included.
+    /// for `f64` and `libm::expf` for `f32` (crate `libm` 0.2.16, a pure-Rust
+    /// port of FreeBSD `e_exp.c` and `e_expf.c`, `Cargo.lock` checksum
+    /// `b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981`).
+    /// No platform C library is called, so no libc figure applies on any
+    /// host, the CI runner included.
+    ///
+    /// Validity range: arguments whose result is a normal number, that is
+    /// `exp(x) >= MIN_POSITIVE`, `x >= -87.33654` for `f32` and
+    /// `x >= -708.396` for `f64`. A subnormal result has fewer significant
+    /// bits, so its relative error is larger and none of the figures below
+    /// covers it; the kernel bounds therefore need `tau` below 87.3 in `f32`
+    /// and 708.4 in `f64`.
     ///
     /// - `f64`: `src/math/exp.rs` of `libm` states "according to an error
     ///   analysis, the error is always less than 1 ulp". An error analysis
@@ -246,14 +257,32 @@ mod tests {
     ///   re-derived here, and no test here checks it: a check needs an `exp`
     ///   more precise than `f64`, which this crate does not have.
     /// - `f32`: `src/math/expf.rs` and the FreeBSD source it ports state no
-    ///   bound. 1 ulp is a hypothesis, the same figure as for `f64`. Its
-    ///   verification step is `single_precision_exp_stays_within_the_allowance`,
-    ///   which samples the arguments the kernel uses and cannot prove a bound;
-    ///   a proof needs an error analysis of `expf.rs`.
+    ///   bound, so the figure is measured. The test
+    ///   `single_precision_exp_is_within_the_allowance_at_every_normal_result`
+    ///   evaluates `libm::expf` at every one of the 1,118,743,632 `f32`
+    ///   arguments from `-0` down to the last with a normal result (bit
+    ///   pattern `0xC2AEAC4F`) and compares each value with `libm::exp` of the
+    ///   same argument in `f64`. Over all of them the largest error is
+    ///   0.910078 ulps of the exact result and 1.286665 `f32` unit roundoffs
+    ///   `u` (one ulp spans `u` to `2u` of relative size across a binade); no
+    ///   argument exceeds 1 ulp or `2u`. The enumeration covers every
+    ///   argument, so for `f32` it is a proof rather than a sample, conditional
+    ///   on the `f64` claim above: the reference differs from the exact value
+    ///   by at most `2^-28` of an `f32` ulp or of `u`, which the test adds to
+    ///   its bounds. Measured on `x86_64-pc-windows-msvc` with `rustc` 1.97.0
+    ///   and the `libm` above, in 17.5 s on one thread and 1.3 s on 24
+    ///   threads. The table is not target-specific in principle, as `libm` is
+    ///   pure Rust without fused multiply-add contraction, but only that host
+    ///   was run. The test pins the printed figures, so a different `libm`
+    ///   result fails it and the table and this doc must be re-measured; it
+    ///   is `#[ignore]`d from the ordinary profiles and runs under the
+    ///   `exhaustive` profile of `.config/nextest.toml`. The sampled
+    ///   `single_precision_exp_stays_within_the_allowance` is its in-budget
+    ///   smoke.
     const EXP_MAX_ULPS: f64 = 1.0;
 
     /// Largest size of one ulp of `T` relative to the value it spaces, for the
-    /// exact value `v` in the binade `2^e <= |v| < 2^(e+1)`:
+    /// exact normal value `v` in the binade `2^e <= |v| < 2^(e+1)`:
     /// `ulp(v) / |v| <= 2^(1-p) = EPSILON = 2u`, with `ulp(v) = 2^(e - p + 1)`.
     const ULP_IN_UNIT_ROUNDOFFS: f64 = 2.0;
 
@@ -312,7 +341,9 @@ mod tests {
     /// `segments`.
     ///
     /// Valid for `tau > 0` with `tau / segments <= ln 2` (the Sterbenz
-    /// condition) and `k * u << 1` for the `k` roundings counted.
+    /// condition), `k * u << 1` for the `k` roundings counted, and a normal
+    /// `exp(-tau)`, which is `tau` below 87.3 in `f32` and 708.4 in `f64`
+    /// (the validity range of [`EXP_MAX_ULPS`]).
     ///
     /// The model is first order and carries no margin for the neglected
     /// terms: `k` roundings of at most `u` compound to at most
@@ -415,15 +446,30 @@ mod tests {
     /// it gives 266 thousand arguments over `[-8, 0]`.
     const EXP_SAMPLE_BIT_STRIDE: usize = 4099;
 
-    /// Checks the `f32` hypothesis of [`EXP_MAX_ULPS`] against `f64`.
+    /// Number of `f32` arguments from `-0` to the last with a normal `exp`
+    /// result, as scanned and recorded.
+    const F32_EXP_SCAN_ARGUMENTS: u32 = 1_118_743_632;
+
+    /// Largest scanned error of `f32` `exp`, in `f32` ulps of the exact result.
+    const F32_EXP_SCAN_MAX_ULPS: f64 = 0.910_078;
+
+    /// Largest scanned error of `f32` `exp`, in `f32` unit roundoffs `u`.
+    const F32_EXP_SCAN_MAX_UNIT_ROUNDOFFS: f64 = 1.286_665;
+
+    /// Half unit of the last printed digit of the two scanned maxima (six
+    /// decimals), absolute.
+    const F32_EXP_SCAN_HALF_UNIT: f64 = 5.0e-7;
+
+    /// In-budget smoke of the `f32` figure of [`EXP_MAX_ULPS`] against `f64`;
+    /// the exhaustive scan below is the measured table.
     ///
     /// The reference is the kernel's own `f64` `exp` (`libm::exp`) at the
     /// same argument, which has `EXP_ROUNDINGS` of its own error in `f64`
-    /// units (the published claim of [`EXP_MAX_ULPS`]); the two errors add.
-    /// Arguments are every [`EXP_SAMPLE_BIT_STRIDE`]-th `f32` in `[-8, 0]`,
-    /// which contains minus every optical depth of these fixtures (all below
-    /// 1). The sample cannot prove a bound; it fails if the allowance is below
-    /// the error at any sampled argument.
+    /// units (the claim of [`EXP_MAX_ULPS`]); the two errors add. Arguments
+    /// are every [`EXP_SAMPLE_BIT_STRIDE`]-th `f32` in `[-8, 0]`, an interval
+    /// that contains minus every optical depth of these fixtures (all below
+    /// 1), though the sampled arguments themselves are not those depths. It
+    /// fails if the allowance is below the error at any sampled argument.
     #[test]
     fn single_precision_exp_stays_within_the_allowance() {
         let bound = EXP_ROUNDINGS * (f64::from(unit_roundoff::<f32>()) + unit_roundoff::<f64>());
@@ -436,6 +482,155 @@ mod tests {
                 max_relative = bound
             );
         }
+    }
+
+    /// Size of one `f32` ulp at the exact positive normal result `r`: for `r`
+    /// in `[2^e, 2^(e+1))` it is `2^(e - 23)`. The `f64` biased exponent field
+    /// of `r` is `e + 1023`, and that of the ulp is the field minus 23.
+    fn f32_ulp_at(r: f64) -> f64 {
+        let field = (r.to_bits() >> 52) & 0x7ff;
+        f64::from_bits((field - 23) << 52)
+    }
+
+    /// Bit pattern of the most negative `f32` argument whose `exp` is still a
+    /// normal `f32`, found by bisection since the result falls monotonically
+    /// with the argument.
+    fn last_normal_exp_argument_bits() -> u32 {
+        let normal =
+            |bits: u32| kernel_exp(f64::from(f32::from_bits(bits))) >= f64::from(f32::MIN_POSITIVE);
+        let (mut normal_bits, mut subnormal_bits) =
+            ((-0.0_f32).to_bits(), f32::NEG_INFINITY.to_bits());
+        while subnormal_bits - normal_bits > 1 {
+            let middle = normal_bits + (subnormal_bits - normal_bits) / 2;
+            if normal(middle) {
+                normal_bits = middle;
+            } else {
+                subnormal_bits = middle;
+            }
+        }
+        normal_bits
+    }
+
+    /// Worst error of the kernel's `f32` `exp` against its `f64` `exp` over a
+    /// range of argument bit patterns, in `f32` ulps of the exact result and in
+    /// `f32` unit roundoffs `u`.
+    #[derive(Clone, Copy, Debug, Default, PartialEq)]
+    struct ExpScan {
+        arguments: u32,
+        max_ulps: f64,
+        max_unit_roundoffs: f64,
+    }
+
+    impl ExpScan {
+        fn over(bits: RangeInclusive<u32>) -> Self {
+            let unit = f64::from(unit_roundoff::<f32>());
+            let mut scan = Self::default();
+            for b in bits {
+                let x = f32::from_bits(b);
+                let y = f64::from(kernel_exp(x));
+                let reference = kernel_exp(f64::from(x));
+                let difference = (y - reference).abs();
+                scan.arguments += 1;
+                scan.max_ulps = scan.max_ulps.max(difference / f32_ulp_at(reference));
+                scan.max_unit_roundoffs =
+                    scan.max_unit_roundoffs.max(difference / reference / unit);
+            }
+            scan
+        }
+
+        fn merge(self, other: Self) -> Self {
+            Self {
+                arguments: self.arguments + other.arguments,
+                max_ulps: self.max_ulps.max(other.max_ulps),
+                max_unit_roundoffs: self.max_unit_roundoffs.max(other.max_unit_roundoffs),
+            }
+        }
+    }
+
+    #[test]
+    fn exp_scan_helpers_match_their_definitions() {
+        assert_eq!(f32_ulp_at(1.0), 2.0_f64.powi(-23));
+        assert_eq!(f32_ulp_at(1.999_999), 2.0_f64.powi(-23));
+        assert_eq!(f32_ulp_at(0.75), 2.0_f64.powi(-24));
+        assert_eq!(f32_ulp_at(f64::from(f32::MIN_POSITIVE)), 2.0_f64.powi(-149));
+        let last = last_normal_exp_argument_bits();
+        let normal = |bits: u32| kernel_exp(f64::from(f32::from_bits(bits)));
+        assert!(normal(last) >= f64::from(f32::MIN_POSITIVE));
+        assert!(normal(last + 1) < f64::from(f32::MIN_POSITIVE));
+        // `exp(-0)` is exact, so a scan of that one argument records no error.
+        let at_zero = (-0.0_f32).to_bits();
+        assert_eq!(
+            ExpScan::over(at_zero..=at_zero),
+            ExpScan {
+                arguments: 1,
+                max_ulps: 0.0,
+                max_unit_roundoffs: 0.0
+            }
+        );
+    }
+
+    /// Exhaustive check of [`EXP_MAX_ULPS`] for `f32`, the measured table
+    /// recorded at the `F32_EXP_SCAN_*` constants.
+    ///
+    /// It evaluates the kernel's `f32` `exp` at every argument from `-0` down to
+    /// the last one with a normal result and compares each value with the
+    /// kernel's `f64` `exp` there. That reference is within `EXP_ROUNDINGS` of
+    /// its own `f64` unit roundoffs of the exact value (the claim of
+    /// [`EXP_MAX_ULPS`]), at most `2^-28` of an `f32` ulp or of `u`, so each bound
+    /// below carries that slack.
+    ///
+    /// Run it with `cargo nextest run -p helios-solver --profile exhaustive
+    /// --run-ignored only`; it is `#[ignore]`d from the ordinary profiles
+    /// because it does not fit their 60 s limit on a slow host (see the
+    /// `exhaustive` profile in `.config/nextest.toml`).
+    #[test]
+    #[ignore = "exhaustive scan of 1.1e9 arguments; run with --profile exhaustive --run-ignored only"]
+    fn single_precision_exp_is_within_the_allowance_at_every_normal_result() {
+        let first = (-0.0_f32).to_bits();
+        let last = last_normal_exp_argument_bits();
+        let workers = u32::try_from(thread::available_parallelism().map_or(1, NonZeroUsize::get))
+            .expect("invariant: the worker count fits u32");
+        let chunk = (last - first + 1).div_ceil(workers);
+        let scan = thread::scope(|scope| {
+            let handles: Vec<_> = (0..workers)
+                .map(|w| first + w * chunk)
+                .take_while(|&start| start <= last)
+                .map(|start| {
+                    let end = last.min(start.saturating_add(chunk - 1));
+                    scope.spawn(move || ExpScan::over(start..=end))
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().expect("invariant: scan workers do not panic"))
+                .fold(ExpScan::default(), ExpScan::merge)
+        });
+        let slack = EXP_ROUNDINGS * unit_roundoff::<f64>() / f64::from(unit_roundoff::<f32>());
+        assert!(
+            scan.max_ulps <= EXP_MAX_ULPS + slack,
+            "max error {} ulps exceeds the allowance {EXP_MAX_ULPS} ulps",
+            scan.max_ulps
+        );
+        assert!(
+            scan.max_unit_roundoffs <= EXP_ROUNDINGS + slack,
+            "max error {}u exceeds the allowance {EXP_ROUNDINGS}u",
+            scan.max_unit_roundoffs
+        );
+        // The recorded table: a change of any digit means the `libm` result
+        // changed, and the table and `EXP_MAX_ULPS` doc must be re-measured.
+        assert_eq!(scan.arguments, F32_EXP_SCAN_ARGUMENTS);
+        assert_relative_eq!(
+            scan.max_ulps,
+            F32_EXP_SCAN_MAX_ULPS,
+            epsilon = 0.0,
+            max_relative = F32_EXP_SCAN_HALF_UNIT / F32_EXP_SCAN_MAX_ULPS
+        );
+        assert_relative_eq!(
+            scan.max_unit_roundoffs,
+            F32_EXP_SCAN_MAX_UNIT_ROUNDOFFS,
+            epsilon = 0.0,
+            max_relative = F32_EXP_SCAN_HALF_UNIT / F32_EXP_SCAN_MAX_UNIT_ROUNDOFFS
+        );
     }
 
     #[test]
@@ -906,14 +1101,22 @@ mod tests {
     /// `e^{−τ} − e^{−(τ+μΔ)} = e^{−τ}(1 − e^{−0.12}) = 0.1131·e^{−τ}`, so the
     /// relative error of the two transmissions is amplified by `1/0.1131 ≈ 8.8`.
     /// Each transmission carries the accumulated optical depth (up to seven
-    /// `checked_add`s summing to 0.84, ≲4.2 ulps absolute) plus `exp`, taken as
-    /// 2 ulps, twice `EXP_MAX_ULPS`: the margin of 2 stays from the earlier
-    /// derivation, because the `f32` figure is a hypothesis and `kernel_total_error`
-    /// has no margin for it: ≈6.2 ulps, doubled
-    /// for the pair and amplified gives ≈110 ulps at the deepest voxel and
-    /// ≈66 at the reference (whose leading transmission is exactly 1). With the
-    /// inverse-square factor, the ratio, and the oracle's own `exp` and squaring,
-    /// ≈191 ulps; 256 bounds it — 3.0e-5 for `f32`, 5.7e-14 for `f64`.
+    /// `checked_add`s summing to 0.84, ≲4.2 ulps absolute) plus `exp` at
+    /// `EXP_MAX_ULPS` = 1 ulp: ≈5.2 ulps. Doubled for the pair and amplified
+    /// by 8.8 this gives ≈92 ulps at the deepest voxel (`2 * 5.2 * 8.8`).
+    /// With the reference voxel, the inverse-square factor, the ratio, and the
+    /// oracle's own `exp` and squaring, the estimate is ≈164 ulps. That total
+    /// is the earlier derivation's ≈191 ulps, which took `exp` at 2 ulps,
+    /// less the `exp` share of the change to 1 ulp: `exp` enters the deepest
+    /// voxel twice, the reference once (each amplified by 8.8) and the oracle
+    /// once, `(2 * 8.8 + 8.8 + 1) * 1 = 27.4` ulps, so `191 - 27.4 = 163.6`.
+    /// The terms other than `exp` carry over from the earlier derivation and
+    /// are not re-derived here.
+    ///
+    /// 256 is the smallest power of two above that estimate (128 is below it);
+    /// it is a bound with headroom over the estimate, not a tight derived
+    /// figure: 3.0e-5 for `f32` (`256 * 2^-23`), 5.7e-14 for `f64`
+    /// (`256 * 2^-52`).
     const DEPTH_DOSE_ULPS: f64 = 256.0;
 
     /// Asserts percentage depth dose in water in one scalar width.
