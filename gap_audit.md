@@ -749,11 +749,6 @@ which still requires Git Aequitas 0.3.
 - **G-8 (coverage):** No `cargo-llvm-cov` run yet; >80% core-logic coverage target
   unmeasured. Applies from first `[minor]`. → measure after H-003.
 
-- **G-31 (process tooling, bounded-runner tags of dead runners):** a run whose runner is killed from outside leaves a tag with no end file, and `scripts/atlas_bounded_runner.py overdue` (`overdue_tags`, which reads only the end file and the deadline) lists it for good: 117 tags at atlas `6c1b720414659bba7913805e167f54da1ba43aa5`, among them `1796349267667780700-15844` (a runner ended by `taskkill` during the helios#240 review). Its `runner_pid` 15844 now belongs to an unrelated `bash` process started 2026-12-04 05:26 -05:00, about 8.5 hours after the tag (20:54 the day before), so a kill by recorded PID would hit that process.
-  The atlas item ATLAS-BOUNDED-RUNNER plans an identity-checked kill of live overdue runners and a retention policy for closed tags; neither closes the tag of a runner that is gone. Needed in the runner: a reap that finds the runner dead by PID absence or a different creation time and writes the `.end.json` by exclusive create with outcome `runner-dead`, keeping the store append-only. Re-open trigger: `overdue` lists no tag whose runner is dead. The atlas board has no item for it.
-
-- **G-32 (process tooling, overlay-free tests of an export):** atlas `6c1b720414659bba7913805e167f54da1ba43aa5` has no command-line entry that runs `cargo nextest` on a `git archive` export outside the stack overlay: `run_outside_the_overlay` (`scripts/lockfile.py:211`) is a library function whose callers run the lock check, the lock sweep, `metadata` and the published-drift check, and `overlay_stripped_configs` (`scripts/atlas_build_source.py:871`) serves build-identity records. Reviewers therefore run an export under the stack config, where a first-party `[patch]` can reach the run; for the helios#240 graph `cargo metadata` showed eunomia 0.12.1, hyperion-transport 0.3.0 and libm 0.2.16 from the registry, so no result was affected. Re-open trigger: a committed command runs the nextest of a revision export through the generator's overlay-free `--config`. The atlas board has no item for it.
-
 ## Integrated-workflow status
 
 - **Integrated imaging-delivery workflow (clinical-realism gate): demonstrated end-to-end
