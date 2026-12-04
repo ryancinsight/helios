@@ -227,6 +227,7 @@ mod tests {
         assert_relative_eq!(
             tau,
             0.06 * 2.0,
+            epsilon = 0.0,
             max_relative = f64::EPSILON * PROJECTION_ULPS
         );
     }
@@ -239,7 +240,12 @@ mod tests {
         // an affine field.
         let mu = Volume::from_shape_fn(axis_grid(), |idx| 0.01 * idx[0] as f64 + 0.02);
         let tau = forward_project_ray(&mu, &ray_along_x(-5.0), 1.0).expect("hit");
-        assert_relative_eq!(tau, 0.14, max_relative = f64::EPSILON * PROJECTION_ULPS);
+        assert_relative_eq!(
+            tau,
+            0.14,
+            epsilon = 0.0,
+            max_relative = f64::EPSILON * PROJECTION_ULPS
+        );
     }
 
     #[test]
@@ -259,6 +265,7 @@ mod tests {
         assert_relative_eq!(
             coarse,
             fine,
+            epsilon = 0.0,
             max_relative = f64::EPSILON * STEP_INVARIANCE_ULPS
         );
     }
@@ -271,7 +278,12 @@ mod tests {
         let ray = Ray::try_new(Point3::new(10.0, 15.0, 30.0), Vector3::new(0.0, 1.0, 0.0))
             .expect("unit +y ray");
         let tau = forward_project_ray(&mu, &ray, 0.5).expect("hit");
-        assert_relative_eq!(tau, 0.12, max_relative = f64::EPSILON * PROJECTION_ULPS);
+        assert_relative_eq!(
+            tau,
+            0.12,
+            epsilon = 0.0,
+            max_relative = f64::EPSILON * PROJECTION_ULPS
+        );
     }
 
     /// Relative bound, in ulps of `T::EPSILON`, on a ray-marched optical depth.
@@ -346,6 +358,7 @@ mod tests {
         assert_relative_eq!(
             tau,
             mu * cast(2.0),
+            epsilon = zero,
             max_relative = T::EPSILON * cast(PROJECTION_ULPS)
         );
     }
@@ -403,6 +416,7 @@ mod tests {
                 assert_relative_eq!(
                     tau,
                     mu * cast(length_mm) * cast(0.1),
+                    epsilon = zero,
                     max_relative = T::EPSILON * cast(PROJECTION_ULPS)
                 );
             }
@@ -432,7 +446,12 @@ mod tests {
         // (pose): 53. The origin error does not cancel; it enters `t_exit`
         // alone as `|delta o| / 5` index, at most 31u (307u mm over spacing 2,
         // by inspection of the pose transform): 84u, below 128u of 64 ulps.
-        assert_relative_eq!(tau, 0.06, max_relative = f64::EPSILON * PROJECTION_ULPS);
+        assert_relative_eq!(
+            tau,
+            0.06,
+            epsilon = 0.0,
+            max_relative = f64::EPSILON * PROJECTION_ULPS
+        );
     }
 
     #[test]
