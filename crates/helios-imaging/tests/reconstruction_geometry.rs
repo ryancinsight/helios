@@ -156,11 +156,11 @@ fn quarter_turn_permutation_preserves_the_signed_ray_data() {
     let ds: Vec<_> = (-3..=3).map(f64::from).map(mm).collect();
     let grid =
         VoxelGrid::axis_aligned([5, 5, 1], [mm(0.5); 3], Point3::new(0., 0., 0.)).expect("grid");
-    let make = |order: [usize; 4], flip: bool| {
+    let make = |order: [u8; 4], flip: bool| {
         let mut a = Vec::new();
         let mut rows = Vec::new();
         for index in order {
-            let theta = 0.25 + index as f64 * core::f64::consts::FRAC_PI_4;
+            let theta = 0.25 + f64::from(index) * core::f64::consts::FRAC_PI_4;
             let reverse = flip && index % 2 == 0;
             a.push(rad(if reverse {
                 theta + core::f64::consts::PI
