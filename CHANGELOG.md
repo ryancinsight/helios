@@ -15,6 +15,10 @@ under a Breaking subsection.
 
 - [patch] Preserve ROI noise under a common intensity or dose offset. A NaN
   or infinite sample now gives a NaN standard deviation, not zero.
+- [patch] Return a finite ROI standard deviation when the squared deviations
+  or the sample range overflow the scalar. In `f32`, the samples `1e20` and
+  `-1e20` give `1e20`, and `-f32::MAX`, `f32::MAX`, `0` give `2.7783938e38`; the
+  sum of squares overflowed to infinity before.
 
 ## [helios-imaging 0.3.0]
 

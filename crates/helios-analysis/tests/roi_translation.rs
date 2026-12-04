@@ -272,3 +272,39 @@ fn overflowing_span_keeps_noise() {
     overflowing_span_with_nonzero_anchor_keeps_noise(2.0_f32.powi(125));
     overflowing_span_with_nonzero_anchor_keeps_noise(2.0_f64.powi(1021));
 }
+
+/// Relative error of the standard deviation in units of `u = T::EPSILON / 2`:
+/// the `roi_statistics` bound `gamma_2 * kappa + 5u` is `7u` for `kappa = 1`
+/// (mean at the anchor) up to `O(n u^2 + u^2 kappa^2)`, and the expected
+/// value `max * sqrt(2 / 3)` carries at most `2.5u` (the quotient `u`, the
+/// root `1.5u`, the product `u`); `10u` rounds up to the next power of two
+/// times `u`, 16.
+const OVERFLOWING_SQUARES_UNITS: u8 = 16;
+
+fn overflowing_squares_keep_finite_noise<T: ShippedScalar>(pair: T, max: T) {
+    let std_of = |values: Vec<T>| {
+        let dims = [values.len(), 1, 1];
+        let volume = Volume::from_shape_vec(unit_grid(dims), values).expect("shape");
+        roi_statistics(&volume, [0; 3], dims).std
+    };
+    // Mean 0 and every deviation of magnitude `pair`: the standard deviation is
+    // `pair`, while `pair * pair` overflows the scalar.
+    assert_eq!(std_of(vec![pair, -pair]), pair);
+    // Mean 0 over `[-max, max, 0]`: the standard deviation is `max * sqrt(2 / 3)`,
+    // and the range 2 `max` overflows as well.
+    let expected = max * (T::from_count(2) / T::from_count(3)).sqrt();
+    let unit_roundoff = T::EPSILON * T::from_f64(0.5);
+    let allowance =
+        expected * unit_roundoff * T::from_count(usize::from(OVERFLOWING_SQUARES_UNITS));
+    let actual = std_of(vec![-max, max, T::from_count(0)]);
+    assert!(
+        (actual - expected).abs() <= allowance,
+        "std {actual:?} differs from {expected:?} by more than {allowance:?}"
+    );
+}
+
+#[test]
+fn overflowing_squares_keep_finite_noise_in_both_precisions() {
+    overflowing_squares_keep_finite_noise(1e20_f32, f32::MAX);
+    overflowing_squares_keep_finite_noise(1e200_f64, f64::MAX);
+}
