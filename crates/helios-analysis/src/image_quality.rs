@@ -68,8 +68,9 @@ fn roi_statistics_values<T: Scalar>(
     let span = upper - lower;
     let wide = !span.is_finite();
     // For finite bounds, the midpoint keeps every translated value bounded. If the span
-    // overflows, halve before subtraction; the scaled span then fits. Halving is exact once
-    // the half is normal (|x| >= 2 MIN_POSITIVE); else it rounds, a subnormal intermediate.
+    // overflows, halve before subtraction; the scaled span then fits. Halving is exact for
+    // |x| >= 2 MIN_POSITIVE; below that it rounds to even whenever the lowest significand bit
+    // is set, giving zero, a subnormal, or MIN_POSITIVE.
     let anchor = if wide {
         lower * half + upper * half
     } else {
@@ -155,6 +156,12 @@ fn roi_values<T: Scalar>(
 /// at most `gamma_2 * kappa + 5u`, up to `O(n u^2 + u^2 kappa^2)`. A NaN or
 /// infinite sample makes it NaN (the range ignores NaN, so equal finite samples
 /// return zero only if the sum is not NaN); the mean follows IEEE-754 addition.
+///
+/// The neglected term `n u^2` is of order `n u` relative to the `u` that the
+/// bound states, so the bound is stated for `n u <= 2^-4`: at most `2^20` samples in `f32`
+/// (`u = 2^-24`) and `2^49` in `f64` (`u = 2^-53`). Beyond that count the
+/// bound claims nothing about the neglected term; the count itself converts
+/// exactly up to `2^24` samples in `f32` and `2^53` in `f64`.
 #[must_use]
 pub fn roi_statistics<T: Scalar>(
     volume: &Volume<T>,

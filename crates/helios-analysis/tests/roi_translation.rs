@@ -272,3 +272,36 @@ fn overflowing_span_keeps_noise() {
     overflowing_span_with_nonzero_anchor_keeps_noise(2.0_f32.powi(125));
     overflowing_span_with_nonzero_anchor_keeps_noise(2.0_f64.powi(1021));
 }
+
+/// Check that squares and a range that overflow the scalar still give the
+/// finite population standard deviation.
+///
+/// The allowance is [`derived_std_bound`] at `kappa = 1`: both samples have mean
+/// 0 at the anchor, so `m = 0`. Its reference term `2.5u` is the rounding of
+/// the expected value `max * sqrt(2 / 3)` computed in `T`: the quotient
+/// contributes `0.5u` through the root, the root `u`, the product `u`.
+fn overflowing_squares_keep_finite_noise<T: ShippedScalar>(pair: T, max: T) {
+    let std_of = |values: Vec<T>| {
+        let dims = [values.len(), 1, 1];
+        let volume = Volume::from_shape_vec(unit_grid(dims), values).expect("shape");
+        roi_statistics(&volume, [0; 3], dims).std
+    };
+    // Mean 0 and every deviation of magnitude `pair`: the standard deviation is
+    // `pair`, while `pair * pair` overflows the scalar.
+    assert_eq!(std_of(vec![pair, -pair]), pair);
+    // Mean 0 over `[-max, max, 0]`: the standard deviation is `max * sqrt(2 / 3)`,
+    // and the range 2 `max` overflows as well.
+    let expected = max * (T::from_count(2) / T::from_count(3)).sqrt();
+    let allowance = derived_std_bound(T::from_count(1)) * expected;
+    let actual = std_of(vec![-max, max, T::from_count(0)]);
+    assert!(
+        (actual - expected).abs() <= allowance,
+        "std {actual:?} differs from {expected:?} by more than {allowance:?}"
+    );
+}
+
+#[test]
+fn overflowing_squares_keep_finite_noise_in_both_precisions() {
+    overflowing_squares_keep_finite_noise(1e20_f32, f32::MAX);
+    overflowing_squares_keep_finite_noise(1e200_f64, f64::MAX);
+}

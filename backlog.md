@@ -467,15 +467,6 @@ H-117).
   computed by slab clipping.
 - **Next step:** claim; derive the line mapping from `radon.rs`.
 
-<a id="H-133"></a>
-### H-133 — state the verified bounds of three ROI standard-deviation statements [patch]
-
-- Status: todo; priority: verification; needs: none; basis: `84284a00e9e62b3e24ae4db6c1526c57dc034be4`; milestone: M-dose-engine
-- **Outcome:** the wide-branch halving comment (`image_quality.rs:70-72`) is true, the `roi_statistics` Rustdoc states which sample counts its bound covers, and the `[Unreleased]` CHANGELOG entry names the overflow behaviour.
-- **Scope:** (1) `:72` calls an inexact half "a subnormal intermediate". f32 bits, half exact or rounded, class of the half: `0x00000000` exact, zero; `0x00000001` rounds, zero; `0x00800000` exact, subnormal; `0x00800001` rounds, subnormal; `0x00ffffff` rounds, normal `0x00800000`; `0x01000000` exact, normal. f64 `0x001fffffffffffff` matches `0x00ffffff`. (2) `:155` "O(n u^2 + u^2 kappa^2)" states no range of `n`: `n u^2 / u = n u` is 2^-14, 2^-4, 1 at n = 2^10, 2^20, 2^24 in f32 (`u = 2^-24`) and 2^-33 at 2^20 in f64 (`u = 2^-53`); `T::from_count` is guaranteed exact up to 2^24 (f32) and 2^53 (f64) (eunomia 0.12.1 `convert/count.rs`). (3) f32 `[1e20, -1e20]` and `[-MAX, MAX, 0]` gave `inf` at `ea487343c0ad` and give `1e20` and `2.7783938e38`; the CHANGELOG entry says neither.
-- **Acceptance oracle:** the corrected comment is true at all six rows of (1); the Rustdoc states, per precision, an `n` range on which `n u` is below the constant `c` its sentence claims (false for any range reaching `n u >= 1`); the CHANGELOG states the two finite results `1e20` and `2.7783938e38`. Unfixed-text markers (a true rewrite may still match or miss them; the witness rows decide): `git grep -n -F 'a subnormal intermediate' -- crates/helios-analysis/src/image_quality.rs` prints nothing (`:72` at the basis); `awk '/^\/\/\//{b=b $0 "\n"; next} /^#\[must_use\]/{next} /^pub fn roi_statistics</{printf "%s", b; exit} {b=""}' crates/helios-analysis/src/image_quality.rs | grep -c -E '2\^[0-9]+|n u (<|<<|<=)'` prints 1 or more (0 at the basis); `awk '/^## \[Unreleased\]/{f=1;next} /^## /{f=0} f' CHANGELOG.md | grep -c -i -E 'overflow|MAX'` prints 1 or more (0 at the basis).
-- **Next step:** claim; rewrite the three texts in place; the Rustdoc claims only `n u < c`, not a size for the neglected term.
-
 <a id="H-134"></a>
 ### H-134 — make two ROI tests discriminate in both precisions [patch]
 
