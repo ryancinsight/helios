@@ -222,31 +222,39 @@ mod tests {
         T::EPSILON / T::from_f64(2.0)
     }
 
-    /// Maximum error of the platform `exp` and `expf`, in ulps of the exact
+    /// `exp` as the kernel evaluates it, `FloatElement::exp`. A method call on a
+    /// concrete `f64` or `f32` resolves to the inherent `std` function, whose
+    /// precision varies by platform, so references go through this function.
+    fn kernel_exp<T: ShippedScalar>(x: T) -> T {
+        x.exp()
+    }
+
+    /// Error bound of the `exp` the kernel evaluates, in ulps of the exact
     /// result: 1.
     ///
-    /// Source: `sysdeps/x86_64/fpu/libm-test-ulps` of glibc, tags
-    /// `glibc-2.35` and `glibc-2.39`, entry `Function: "exp":` with
-    /// `double: 1` and `float: 1`. By `math/README.libm-test` (section on
-    /// `libm-test-ulps`) each entry is the largest deviation in ulps the glibc
-    /// math tests accept for that function before reporting a failure, and
-    /// `ulp` in `math/libm-test-support.c` measures it against
-    /// `2^(ilogb(v) - p + 1)` for the exact value `v` at `p` significand bits.
-    /// It is a tested maximum over that suite's inputs, not a proof for every
-    /// argument.
+    /// The kernel (`transmission()` of `hyperion-transport`) and the generic
+    /// references call `eunomia`'s `FloatElement::exp`, which is `libm::exp`
+    /// for `f64` and `libm::expf` for `f32` (crate `libm`, a pure-Rust port of
+    /// FreeBSD `e_exp.c` and `e_expf.c`; versions as in the committed
+    /// `Cargo.lock`). No platform C library is called, so no libc figure
+    /// applies on any host, the CI runner included.
     ///
-    /// `f64::exp` and `f32::exp` have unspecified precision that varies by
-    /// platform (the `std` documentation of `f64::exp`). This figure is the
-    /// one for the CI host, `ubuntu-latest` on x86-64 (`.github/workflows/ci.yml`);
-    /// the glibc version of that runner image was not read. No published
-    /// maximum was found for the Microsoft C library that local Windows runs
-    /// call or for any other platform, so the tests there check the bounds at
-    /// sampled arguments only.
+    /// - `f64`: `src/math/exp.rs` of `libm` states "according to an error
+    ///   analysis, the error is always less than 1 ulp". An error analysis
+    ///   bounds the distance to the exact `exp(x)`, so the figure is read in
+    ///   ulps of the exact result. It is a claim of the ported source, not
+    ///   re-derived here, and no test here checks it: a check needs an `exp`
+    ///   more precise than `f64`, which this crate does not have.
+    /// - `f32`: `src/math/expf.rs` and the FreeBSD source it ports state no
+    ///   bound. 1 ulp is a hypothesis, the same figure as for `f64`. Its
+    ///   verification step is `single_precision_exp_stays_within_the_allowance`,
+    ///   which samples the arguments the kernel uses and cannot prove a bound;
+    ///   a proof needs an error analysis of `expf.rs`.
     const EXP_MAX_ULPS: f64 = 1.0;
 
-    /// Largest size of one ulp of `T` relative to the value it spaces: for
-    /// `v` in the binade `2^e <= |v| < 2^(e+1)`, `ulp(v) / |v| <= 2^(1-p)`,
-    /// which is `EPSILON = 2u`.
+    /// Largest size of one ulp of `T` relative to the value it spaces, for the
+    /// exact value `v` in the binade `2^e <= |v| < 2^(e+1)`:
+    /// `ulp(v) / |v| <= 2^(1-p) = EPSILON = 2u`, with `ulp(v) = 2^(e - p + 1)`.
     const ULP_IN_UNIT_ROUNDOFFS: f64 = 2.0;
 
     /// Relative error of `exp`, in `u`: `EXP_MAX_ULPS` ulps at their largest
@@ -402,6 +410,34 @@ mod tests {
         kernel_error_note_figures_reproduce::<f64>(2.1e-14, F64_FIGURE_HALF_UNIT);
     }
 
+    /// Distance in bit patterns between sampled arguments of the `f32` `exp`
+    /// check; 4099 is odd so the sample does not align with binade edges, and
+    /// it gives 266 thousand arguments over `[-8, 0]`.
+    const EXP_SAMPLE_BIT_STRIDE: usize = 4099;
+
+    /// Checks the `f32` hypothesis of [`EXP_MAX_ULPS`] against `f64`.
+    ///
+    /// The reference is the kernel's own `f64` `exp` (`libm::exp`) at the
+    /// same argument, which has `EXP_ROUNDINGS` of its own error in `f64`
+    /// units (the published claim of [`EXP_MAX_ULPS`]); the two errors add.
+    /// Arguments are every [`EXP_SAMPLE_BIT_STRIDE`]-th `f32` in `[-8, 0]`,
+    /// which contains minus every optical depth of these fixtures (all below
+    /// 1). The sample cannot prove a bound; it fails if the allowance is below
+    /// the error at any sampled argument.
+    #[test]
+    fn single_precision_exp_stays_within_the_allowance() {
+        let bound = EXP_ROUNDINGS * (f64::from(unit_roundoff::<f32>()) + unit_roundoff::<f64>());
+        for bits in (0..=8.0_f32.to_bits()).step_by(EXP_SAMPLE_BIT_STRIDE) {
+            let x = -f32::from_bits(bits);
+            assert_relative_eq!(
+                f64::from(kernel_exp(x)),
+                kernel_exp(f64::from(x)),
+                epsilon = 0.0,
+                max_relative = bound
+            );
+        }
+    }
+
     #[test]
     fn total_deposited_equals_primary_energy_lost() {
         // Uniform μ = 0.05 cm⁻¹, chord 1.6 cm → τ = 0.08. Energy removed from a
@@ -411,7 +447,7 @@ mod tests {
         let total = deposit_ray_terma(&mut dose, &mu, &central_x_ray(), 1.0, 0.5)
             .expect("valid attenuation volume")
             .into_base();
-        let expected = 1.0 - (-0.05 * 1.6_f64).exp();
+        let expected = 1.0 - kernel_exp(-0.05 * 1.6_f64);
         // 32 segments at the 0.5 mm step over the 16 mm chord.
         let bound = absorbed_fraction_bound(32, 0.08, central_beam_conditioning());
         assert_relative_eq!(total, expected, max_relative = bound);
@@ -428,7 +464,7 @@ mod tests {
         let total = deposit_ray_terma(&mut dose, &mu, &ray, 1.0, 0.5)
             .expect("valid attenuation volume")
             .into_base();
-        let expected = 1.0 - (-0.05 * 1.6_f64).exp();
+        let expected = 1.0 - kernel_exp(-0.05 * 1.6_f64);
         // 32 segments; the ray enters at 40 mm and exits at 56 mm along +y.
         let total_bound = kernel_total_error(
             32,
@@ -864,8 +900,9 @@ mod tests {
     /// relative error of the two transmissions is amplified by `1/0.1131 ≈ 8.8`.
     /// Each transmission carries the accumulated optical depth (up to seven
     /// `checked_add`s summing to 0.84, ≲4.2 ulps absolute) plus `exp`, taken as
-    /// 2 ulps, twice the tested glibc maximum at `EXP_MAX_ULPS` (a margin for
-    /// platforms with no published figure): ≈6.2 ulps, doubled
+    /// 2 ulps, twice `EXP_MAX_ULPS`: the margin of 2 stays from the earlier
+    /// derivation, because the `f32` figure is a hypothesis and `kernel_total_error`
+    /// has no margin for it: ≈6.2 ulps, doubled
     /// for the pair and amplified gives ≈110 ulps at the deepest voxel and
     /// ≈66 at the reference (whose leading transmission is exactly 1). With the
     /// inverse-square factor, the ratio, and the oracle's own `exp` and squaring,
