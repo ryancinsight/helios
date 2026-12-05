@@ -77,7 +77,7 @@ impl HounsfieldUnit {
 
     /// Returns the underlying CT number in HU.
     #[must_use]
-    pub fn get(self) -> f64 {
+    pub const fn get(self) -> f64 {
         self.0.into_hu()
     }
 
