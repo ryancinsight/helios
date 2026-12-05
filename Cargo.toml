@@ -129,7 +129,7 @@ consus-core = { version = "0.5.0", features = ["std"] }
 consus-hdf5 = { version = "0.6.0", features = ["std"] }
 consus-io = { version = "0.5.0", features = ["std"] }
 # Numeric datatype SSOT (Scalar seam: RealField/FloatElement/NumericElement).
-aequitas = { version = "0.6.0", default-features = false, features = ["std"] }
+aequitas = { version = "0.5.1", default-features = false, features = ["std"] }
 proteus = { package = "proteus-mat", version = "0.3.0" }
 hyperion = { package = "hyperion-transport", version = "0.3.0" }
 eunomia = { version = "0.12.1" }
