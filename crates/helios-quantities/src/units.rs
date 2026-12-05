@@ -106,11 +106,13 @@ impl TryFrom<f64> for HounsfieldUnit {
                 reason: "CT number outside representable HU range [-1024, 31743]",
             });
         }
-        StandardHu::try_from_hu(value).map(Self).ok_or(HeliosError::InvalidDomainValue {
-            field: "HounsfieldUnit",
-            value,
-            reason: "CT number must be finite",
-        })
+        StandardHu::try_from_hu(value)
+            .map(Self)
+            .ok_or(HeliosError::InvalidDomainValue {
+                field: "HounsfieldUnit",
+                value,
+                reason: "CT number must be finite",
+            })
     }
 }
 
@@ -243,7 +245,12 @@ mod tests {
     #[test]
     fn shared_hu_preserves_helios_range_policy() {
         let air = StandardHu::try_from_hu(-1000.0).expect("finite");
-        assert_eq!(HounsfieldUnit::try_from(air).expect("in range").coordinate(), air);
+        assert_eq!(
+            HounsfieldUnit::try_from(air)
+                .expect("in range")
+                .coordinate(),
+            air
+        );
         let outside = StandardHu::try_from_hu(32_000.0).expect("finite");
         assert!(HounsfieldUnit::try_from(outside).is_err());
     }
