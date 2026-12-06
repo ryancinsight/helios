@@ -130,8 +130,8 @@ mod tests {
             0.509_714_387_328_227_7,
             0.496_820_148_940_035_46,
         ];
-        let noisy = add_quantum_noise(&constant_sinogram(0.5, 4), 1.0e4, 42)
-            .expect("valid optical depths");
+        let noisy =
+            add_quantum_noise(&constant_sinogram(0.5, 4), 1.0e4, 42).expect("valid optical depths");
         assert_eq!(SplitMix64::VERSION.get(), 2);
         for (index, target) in expected.into_iter().enumerate() {
             let actual = noisy.get(0, index);
