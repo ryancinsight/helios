@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 aequitas = { workspace = true }
 eunomia = { workspace = true }
+gaia-cartesian = { workspace = true }
 helios-quantities = { workspace = true }
 helios-math = { workspace = true, features = ["geometry"] }
 horae = { workspace = true }

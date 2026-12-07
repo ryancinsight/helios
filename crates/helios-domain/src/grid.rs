@@ -2,7 +2,8 @@
 
 use aequitas::systems::si::{quantities::Length, units::Millimeter};
 use eunomia::UnitScalar;
-use helios_math::{Isometry3, NumericElement, Point3, Scalar, Translation3, UnitQuaternion};
+use gaia_cartesian::{CartesianSampling, CartesianSamplingError};
+use helios_math::{Isometry3, Point3, Scalar, Translation3, UnitQuaternion};
 use helios_quantities::HeliosError;
 
 /// A regular, oriented 3-D voxel grid with anisotropic spacing.
@@ -21,8 +22,7 @@ use helios_quantities::HeliosError;
 /// volume data.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VoxelGrid<T: Scalar> {
-    dims: [usize; 3],
-    spacing: [T; 3],
+    sampling: CartesianSampling<T, Millimeter, 3>,
     pose: Isometry3<T>,
 }
 
@@ -86,69 +86,51 @@ impl<T: Scalar> VoxelGrid<T> {
     where
         T: UnitScalar,
     {
-        let spacing_mm = spacing.map(|s| s.in_unit::<Millimeter>());
-        Self::validate_layout(dims, spacing_mm)?;
-        Ok(Self {
-            dims,
-            spacing: spacing_mm,
-            pose: Isometry3::from_parts(Translation3::from_vector(origin.coords), rotation),
-        })
-    }
-
-    fn validate_layout(dims: [usize; 3], spacing: [T; 3]) -> Result<(), HeliosError> {
-        for (axis, &d) in dims.iter().enumerate() {
-            if d == 0 {
-                return Err(HeliosError::InvalidDomainValue {
-                    field: DIM_FIELD[axis],
-                    value: 0.0,
-                    reason: "voxel-grid dimension must be non-zero",
-                });
-            }
-        }
-        // Reject grids whose voxel count would overflow addressable memory.
-        dims[0]
-            .checked_mul(dims[1])
-            .and_then(|p| p.checked_mul(dims[2]))
-            .ok_or(HeliosError::InvalidDomainValue {
+        let sampling = CartesianSampling::try_new(dims, spacing).map_err(|error| match error {
+            CartesianSamplingError::EmptyAxis { axis } => HeliosError::InvalidDomainValue {
+                field: DIM_FIELD[axis],
+                value: 0.0,
+                reason: "voxel-grid dimension must be non-zero",
+            },
+            CartesianSamplingError::SampleCountOverflow => HeliosError::InvalidDomainValue {
                 field: "VoxelGrid::num_voxels",
                 value: f64::INFINITY,
                 reason: "total voxel count overflows usize",
-            })?;
-        for (axis, &s) in spacing.iter().enumerate() {
-            if !s.is_finite() {
-                return Err(HeliosError::InvalidDomainValue {
+            },
+            CartesianSamplingError::InvalidSpacing { axis, value } => {
+                HeliosError::InvalidDomainValue {
                     field: AXIS_FIELD[axis],
-                    value: s.to_f64(),
-                    reason: "spacing must be finite",
-                });
+                    value: value.to_f64(),
+                    reason: if value.is_finite() {
+                        "spacing must be strictly positive"
+                    } else {
+                        "spacing must be finite"
+                    },
+                }
             }
-            if s <= <T as NumericElement>::ZERO {
-                return Err(HeliosError::InvalidDomainValue {
-                    field: AXIS_FIELD[axis],
-                    value: s.to_f64(),
-                    reason: "spacing must be strictly positive",
-                });
-            }
-        }
-        Ok(())
+        })?;
+        Ok(Self {
+            sampling,
+            pose: Isometry3::from_parts(Translation3::from_vector(origin.coords), rotation),
+        })
     }
 
     /// Grid dimensions `(nx, ny, nz)`.
     #[must_use]
     pub const fn dims(&self) -> [usize; 3] {
-        self.dims
+        self.sampling.shape()
     }
 
     /// Total number of voxels `nx·ny·nz` (validated non-overflowing at construction).
     #[must_use]
     pub fn num_voxels(&self) -> usize {
-        self.dims[0] * self.dims[1] * self.dims[2]
+        self.sampling.sample_count()
     }
 
     /// Per-axis spacing `(sx, sy, sz)` in millimetres.
     #[must_use]
     pub fn spacing(&self) -> [T; 3] {
-        self.spacing
+        self.sampling.spacing_in_unit()
     }
 
     /// World/patient position of voxel `(0,0,0)`'s center.
@@ -166,22 +148,18 @@ impl<T: Scalar> VoxelGrid<T> {
     /// Map continuous voxel-index coordinates to world/patient coordinates (mm).
     #[must_use]
     pub fn index_to_world(&self, index: Point3<T>) -> Point3<T> {
-        self.pose.transform_point(Point3::new(
-            index.x * self.spacing[0],
-            index.y * self.spacing[1],
-            index.z * self.spacing[2],
-        ))
+        let [x, y, z] = self.sampling.displacement_from_index(index.coords.data);
+        self.pose.transform_point(Point3::new(x, y, z))
     }
 
     /// Map world/patient coordinates (mm) to continuous voxel-index coordinates.
     #[must_use]
     pub fn world_to_index(&self, world: Point3<T>) -> Point3<T> {
         let local = self.pose.inverse().transform_point(world);
-        Point3::new(
-            local.x * self.spacing[0].recip(),
-            local.y * self.spacing[1].recip(),
-            local.z * self.spacing[2].recip(),
-        )
+        let [x, y, z] = self
+            .sampling
+            .index_from_displacement_with_reciprocal(local.coords.data);
+        Point3::new(x, y, z)
     }
 
     /// World-space center of integer voxel `(i, j, k)`.
@@ -199,11 +177,8 @@ impl<T: Scalar> VoxelGrid<T> {
     /// projectors and the gantry basis.
     #[must_use]
     pub fn index_centre(&self) -> Point3<T> {
-        self.voxel_center(
-            (self.dims[0] - 1) / 2,
-            (self.dims[1] - 1) / 2,
-            (self.dims[2] - 1) / 2,
-        )
+        let [nx, ny, nz] = self.sampling.shape();
+        self.voxel_center((nx - 1) / 2, (ny - 1) / 2, (nz - 1) / 2)
     }
 }
 
@@ -333,6 +308,89 @@ mod tests {
     #[test]
     fn oriented_grid_preserves_index_world_contract_in_double_precision() {
         oriented_grid_preserves_index_world_contract::<f64>();
+    }
+
+    fn gaia_sampling_preserves_the_legacy_voxel_face_decisions<T: ShippedScalar>(
+        next_down: impl Fn(T) -> T,
+        next_up: impl Fn(T) -> T,
+    ) {
+        use aequitas::systems::si::units::{Centimeter, Meter};
+
+        let s = T::from_f64;
+        let rotation = UnitQuaternion::try_from_rotation_columns(
+            Vector3::new(s(0.6), s(0.8), s(0.0)),
+            Vector3::new(s(-0.8), s(0.6), s(0.0)),
+            Vector3::new(s(0.0), s(0.0), s(1.0)),
+            T::EPSILON * s(INDEX_WORLD_ULPS),
+        )
+        .expect("fixture has a proper rotation");
+        let origin = Point3::new(s(103.0), s(-37.0), s(25.0));
+        let lengths = [
+            Length::from_unit::<Meter>(s(0.002)),
+            Length::from_unit::<Centimeter>(s(0.3)),
+            Length::from_unit::<Millimeter>(s(4.0)),
+        ];
+        let [sx, sy, sz] = lengths.map(|length| length.in_unit::<Millimeter>());
+        let pose = Isometry3::from_parts(Translation3::from_vector(origin.coords), rotation);
+        let inverse = pose.inverse();
+        let bits = |p: Point3<T>| p.coords.data.map(|value| value.to_f64().to_bits());
+
+        for dims in [[5, 7, 9], [5, 1, 9]] {
+            let grid = VoxelGrid::oriented(dims, lengths, origin, rotation)
+                .expect("fixture has valid dimensions and spacing");
+            let volume =
+                crate::Volume::from_shape_fn(grid, |[i, j, k]| T::from_count(i + 2 * j + 3 * k));
+            for i in 0..dims[0] {
+                for j in 0..dims[1] {
+                    for k in 0..dims[2] {
+                        let [x, y, z] = [i, j, k].map(T::from_count);
+                        let world = pose.transform_point(Point3::new(x * sx, y * sy, z * sz));
+                        assert_eq!(bits(grid.voxel_center(i, j, k)), bits(world));
+
+                        let check_world = |world| {
+                            let local = inverse.transform_point(world);
+                            let legacy = Point3::new(
+                                local.x * sx.recip(),
+                                local.y * sy.recip(),
+                                local.z * sz.recip(),
+                            );
+                            assert_eq!(bits(grid.world_to_index(world)), bits(legacy));
+                            assert_eq!(
+                                volume
+                                    .sample_world(world)
+                                    .map(|value| value.to_f64().to_bits()),
+                                volume
+                                    .sample_trilinear(legacy)
+                                    .map(|value| value.to_f64().to_bits()),
+                            );
+                        };
+                        check_world(world);
+                        // Check representable points on either side in world
+                        // coordinates, including edges, corners and singleton axes.
+                        for axis in 0..3 {
+                            for adjacent in [
+                                next_down(world.coords.data[axis]),
+                                next_up(world.coords.data[axis]),
+                            ] {
+                                let mut neighbor = world.coords.data;
+                                neighbor[axis] = adjacent;
+                                check_world(Point3::new(neighbor[0], neighbor[1], neighbor[2]));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn gaia_sampling_keeps_single_precision_voxel_faces() {
+        gaia_sampling_preserves_the_legacy_voxel_face_decisions(f32::next_down, f32::next_up);
+    }
+
+    #[test]
+    fn gaia_sampling_keeps_double_precision_voxel_faces() {
+        gaia_sampling_preserves_the_legacy_voxel_face_decisions(f64::next_down, f64::next_up);
     }
 
     #[test]

@@ -111,6 +111,7 @@ ritk-registration = "0.57.0"
 ritk-dicom = "0.6.0"
 # Geometry kernel (binary MLC, collimators, jaws, patient meshes).
 gaia = { package = "gaia-mesh", version = "0.8.0", default-features = false }
+gaia-cartesian = "0.1.3"
 # GPU compute (wgpu/WGSL pipelines, kernel caching) + orchestration.
 hephaestus-core = "0.30.0"
 hephaestus-wgpu = "0.30.0"
