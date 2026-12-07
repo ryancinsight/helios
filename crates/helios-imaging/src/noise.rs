@@ -115,8 +115,31 @@ mod tests {
     fn tyche_seed_mapping_is_pinned() {
         let clean = constant_sinogram(0.5, 1);
         let noisy = add_quantum_noise(&clean, 1.0e4, 42).expect("valid optical depths");
-        assert_eq!(SplitMix64::VERSION.get(), 1);
+        assert_eq!(SplitMix64::VERSION.get(), 2);
         assert_eq!(noisy.get(0, 0).to_bits(), 0x3FDE_CF39_220D_DC6B);
+    }
+
+    #[test]
+    fn stream_v2_product_noise_matches_independent_reference() {
+        // Independent integer Mix13 and Box-Muller evaluation, followed by
+        // N=10000 exp(-0.5), N'=N+sqrt(N)z, and -ln(N'/10000).
+        // No bounded rejection occurs in this path; the v1 bits stay valid.
+        let expected = [
+            0.481_397_898_918_152_4,
+            0.481_665_333_703_032_16,
+            0.509_714_387_328_227_7,
+            0.496_820_148_940_035_46,
+        ];
+        let noisy =
+            add_quantum_noise(&constant_sinogram(0.5, 4), 1.0e4, 42).expect("valid optical depths");
+        assert_eq!(SplitMix64::VERSION.get(), 2);
+        for (index, target) in expected.into_iter().enumerate() {
+            let actual = noisy.get(0, index);
+            assert!(
+                (actual - target).abs() <= 32.0 * f64::EPSILON,
+                "reading {index}: {actual} versus {target}"
+            );
+        }
     }
 
     #[test]

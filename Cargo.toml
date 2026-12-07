@@ -133,7 +133,7 @@ aequitas = { version = "0.5.0", default-features = false, features = ["std"] }
 proteus = { package = "proteus-mat", version = "0.3.0" }
 hyperion = { package = "hyperion-transport", version = "0.3.0" }
 eunomia = { version = "0.12.1" }
-tyche-core = "0.5.0"
+tyche-core = "0.6.0"
 horae = { package = "horae-time", version = "0.4.0" }
 # Array substrate + geometry primitives, and portable SIMD.
 # Helios installs its global allocator through helios-allocator.
