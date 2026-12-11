@@ -7,6 +7,7 @@
 //! for later FFI/PyO3 exposure — and implement `Display` for diagnostics.
 
 use crate::error::HeliosError;
+use aequitas::systems::ct::StandardHu;
 use aequitas::systems::si::{
     quantities::{Energy, Length},
     units::{MegaElectronVolt, Millimeter},
@@ -66,7 +67,7 @@ impl fmt::Display for EnergyMeV {
 /// well inside this window.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
 #[repr(transparent)]
-pub struct HounsfieldUnit(f64);
+pub struct HounsfieldUnit(StandardHu<f64>);
 
 impl HounsfieldUnit {
     /// Inclusive lower bound of the representable HU range.
@@ -77,6 +78,12 @@ impl HounsfieldUnit {
     /// Returns the underlying CT number in HU.
     #[must_use]
     pub const fn get(self) -> f64 {
+        self.0.into_hu()
+    }
+
+    /// Shared measurement-scale coordinate, with the Helios range already validated.
+    #[must_use]
+    pub const fn coordinate(self) -> StandardHu<f64> {
         self.0
     }
 }
@@ -99,13 +106,27 @@ impl TryFrom<f64> for HounsfieldUnit {
                 reason: "CT number outside representable HU range [-1024, 31743]",
             });
         }
-        Ok(Self(value))
+        StandardHu::try_from_hu(value)
+            .map(Self)
+            .ok_or(HeliosError::InvalidDomainValue {
+                field: "HounsfieldUnit",
+                value,
+                reason: "CT number must be finite",
+            })
+    }
+}
+
+impl TryFrom<StandardHu<f64>> for HounsfieldUnit {
+    type Error = HeliosError;
+
+    fn try_from(value: StandardHu<f64>) -> Result<Self, Self::Error> {
+        Self::try_from(value.into_hu())
     }
 }
 
 impl fmt::Display for HounsfieldUnit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} HU", self.0)
+        write!(f, "{} HU", self.get())
     }
 }
 
@@ -154,6 +175,8 @@ impl fmt::Display for VoxelSpacingMm {
     }
 }
 
+const _: () = assert!(core::mem::size_of::<HounsfieldUnit>() == core::mem::size_of::<f64>());
+const _: () = assert!(core::mem::align_of::<HounsfieldUnit>() == core::mem::align_of::<f64>());
 const _: () = assert!(core::mem::size_of::<EnergyMeV>() == core::mem::size_of::<f64>());
 const _: () = assert!(core::mem::align_of::<EnergyMeV>() == core::mem::align_of::<f64>());
 const _: () = assert!(core::mem::size_of::<VoxelSpacingMm>() == core::mem::size_of::<f64>());
@@ -217,6 +240,19 @@ mod tests {
         assert!(HounsfieldUnit::try_from(HounsfieldUnit::MIN - 1.0).is_err());
         assert!(HounsfieldUnit::try_from(HounsfieldUnit::MAX + 1.0).is_err());
         assert!(HounsfieldUnit::try_from(f64::NAN).is_err());
+    }
+
+    #[test]
+    fn shared_hu_preserves_helios_range_policy() {
+        let air = StandardHu::try_from_hu(-1000.0).expect("finite");
+        assert_eq!(
+            HounsfieldUnit::try_from(air)
+                .expect("in range")
+                .coordinate(),
+            air
+        );
+        let outside = StandardHu::try_from_hu(32_000.0).expect("finite");
+        assert!(HounsfieldUnit::try_from(outside).is_err());
     }
 
     #[test]
