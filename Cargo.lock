@@ -3758,7 +3758,7 @@ dependencies = [
 [[package]]
 name = "tyche-core"
 version = "0.6.0"
-source = "git+https://github.com/ryancinsight/tyche?rev=8e9187ea1931be0e372322cb6a451f5dfd413433#8e9187ea1931be0e372322cb6a451f5dfd413433"
+source = "git+https://github.com/ryancinsight/tyche?rev=25dfd816441f05c259e37e5d698a6d9f18b01c8b#25dfd816441f05c259e37e5d698a6d9f18b01c8b"
 dependencies = [
  "eunomia",
 ]

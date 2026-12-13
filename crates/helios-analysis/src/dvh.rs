@@ -9,7 +9,7 @@ use asclepius::{
 };
 use helios_domain::Volume;
 use helios_math::{NumericElement, Scalar};
-use tyche_core::statistics::{CheckedMean, EmpiricalProbability};
+use tyche_core::statistics::{binary_upper_tail_index, CheckedMean, EmpiricalProbability};
 
 /// A cumulative dose-volume histogram built from a dose volume.
 ///
@@ -150,6 +150,9 @@ impl<T: Scalar> Dvh<T> {
     ///
     /// Nearest-rank (no interpolation): `k = ceil(fraction·n)` hottest voxels
     /// must meet the threshold, so `Dx` is the `k`-th largest dose.
+    /// A whole percentage that round-trips in T is evaluated as an exact
+    /// decimal percentage. Other fractions use their exact binary value.
+    /// NaN propagates. Out-of-range values saturate to the endpoints.
     #[must_use]
     pub fn dose_at_volume_fraction(&self, fraction: Dimensionless<T>) -> AbsorbedDose<T> {
         let raw = fraction.into_base();
@@ -163,9 +166,8 @@ impl<T: Scalar> Dvh<T> {
         if T::from_f64(percent / 100.0) == raw {
             return self.percentile_dose(percent as u64);
         }
-        let n = self.sorted.len();
-        let rank = (frac * n as f64).ceil() as usize;
-        self.sorted[n - rank.clamp(1, n)]
+        self.sorted[binary_upper_tail_index(frac, self.sorted.len())
+            .expect("clamped probability and nonempty histogram")]
     }
 
     fn percentile_dose(&self, percent: u64) -> AbsorbedDose<T> {
@@ -679,6 +681,32 @@ mod tests {
         let dvh = Dvh::from_samples(samples).unwrap();
         assert_eq!(dvh.d95().into_base(), 60.);
         assert_eq!(dvh.volume_fraction_at_dose(dvh.d95()).into_base(), 0.95);
+    }
+
+    #[test]
+    fn every_whole_percentage_matches_integer_counting() {
+        for n in [50_usize, 100, 1000] {
+            let single =
+                Dvh::from_samples((0..n).map(|i| AbsorbedDose::from_base(i as f32)).collect())
+                    .unwrap();
+            let double =
+                Dvh::from_samples((0..n).map(|i| AbsorbedDose::from_base(i as f64)).collect())
+                    .unwrap();
+            for percent in 1..=99 {
+                // Independent oracle: count levels whose coverage reaches the request.
+                let index = (0..n).filter(|&i| (n - i) * 100 >= percent * n).count() - 1;
+                let covered32 = Dimensionless::from_base(percent as f32 / 100.);
+                let covered64 = Dimensionless::from_base(percent as f64 / 100.);
+                assert_eq!(
+                    single.dose_at_volume_fraction(covered32).into_base(),
+                    index as f32
+                );
+                assert_eq!(
+                    double.dose_at_volume_fraction(covered64).into_base(),
+                    index as f64
+                );
+            }
+        }
     }
 
     #[test]
