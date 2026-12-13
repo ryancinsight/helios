@@ -9,19 +9,19 @@ under a Breaking subsection.
 
 - [patch] Decode attenuation-volume samples through one validated cm⁻¹ adapter for parallel primary fluence and ray TERMA. Both paths pass physical lengths from millimetre geometry to Hyperion.
 
-## [Unreleased]
+## [helios-analysis 0.3.0]
 
 ### Breaking
 
 - [major] `helios-analysis` now takes a `Dimensionless<T>` coverage fraction
   for Dx and returns that quantity for Vx and the homogeneity index. Use
   `dvh.d95()` for 95% coverage. See ADR 0006 and #274.
-- [patch] Tyche supplies exact upper-tail ranks and a checked mean for
-  masked and unmasked dose samples (#270, #287). `Dvh::from_samples`
-  consumes an existing vector of equal-volume Aequitas dose observations.
 
 ### Fixed
 
+- [patch] Tyche supplies exact upper-tail ranks and a checked mean for
+  masked and unmasked dose samples (#270, #287). `Dvh::from_samples`
+  consumes an existing vector of equal-volume Aequitas dose observations.
 - [patch] Preserve ROI noise under a common intensity or dose offset. A NaN
   or infinite sample now gives a NaN standard deviation, not zero.
 - [patch] Return a finite ROI standard deviation when the squared deviations

@@ -84,7 +84,7 @@ helios-math = { path = "crates/helios-math", version = "0.2.0", default-features
 helios-domain = { path = "crates/helios-domain", version = "0.2.1" }
 helios-physics = { path = "crates/helios-physics", version = "0.2.0", default-features = false }
 helios-solver = { path = "crates/helios-solver", version = "0.2.1" }
-helios-analysis = { path = "crates/helios-analysis", version = "0.2.0" }
+helios-analysis = { path = "crates/helios-analysis", version = "0.3.0" }
 helios-gpu = { path = "crates/helios-gpu", version = "0.2.0" }
 helios-simulation = { path = "crates/helios-simulation", version = "0.2.0" }
 helios-imaging = { path = "crates/helios-imaging", version = "0.3.0" }
@@ -134,7 +134,7 @@ aequitas = { version = "0.5.0", default-features = false, features = ["std"] }
 proteus = { package = "proteus-mat", version = "0.3.0" }
 hyperion = { package = "hyperion-transport", version = "0.3.0" }
 eunomia = { version = "0.12.1" }
-tyche-core = { version = "0.6.0", git = "https://github.com/ryancinsight/tyche", rev = "25dfd816441f05c259e37e5d698a6d9f18b01c8b" }
+tyche-core = "0.6.1"
 horae = { package = "horae-time", version = "0.4.0" }
 # Array substrate + geometry primitives, and portable SIMD.
 # Helios installs its global allocator through helios-allocator.

@@ -1234,7 +1234,7 @@ dependencies = [
 
 [[package]]
 name = "helios-analysis"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aequitas",
  "asclepius",
@@ -3757,8 +3757,9 @@ dependencies = [
 
 [[package]]
 name = "tyche-core"
-version = "0.6.0"
-source = "git+https://github.com/ryancinsight/tyche?rev=25dfd816441f05c259e37e5d698a6d9f18b01c8b#25dfd816441f05c259e37e5d698a6d9f18b01c8b"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fca802874b45e9eafe9992b410b22bbf5a5761b53ad64cef183bacb3f2eb2d39"
 dependencies = [
  "eunomia",
 ]
