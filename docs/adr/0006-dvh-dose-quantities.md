@@ -19,9 +19,9 @@ reconstruct the physical meaning of a result.
 - `Dvh::volume_fraction_at_dose` accepts `AbsorbedDose<T>`.
 - `Dvh::generalized_eud` returns `AbsorbedDose<T>`.
 - `Dvh::tcp_logistic` and `ntcp_lkb` accept typed TCD50/TD50 doses.
-- Dimensionless volume fractions, homogeneity indices, probabilities, and
-  scalar gamma-engine boundaries remain raw values because they are not dose
-  quantities.
+- Volume fractions and the homogeneity index use Aequitas `Dimensionless<T>`.
+  Helios defines inclusive dose coverage and delegates generic means and
+  order statistics to Tyche. RITK supplies registration and contour masks.
 - Voxel storage remains the existing scalar `Volume<T>` boundary; conversion
   to `AbsorbedDose<T>` occurs once while constructing the borrowed DVH sample.
 
@@ -42,6 +42,5 @@ forwarding overloads or compatibility wrappers remain.
 ## Consequences
 
 This is a pre-1.0 public breaking change. Clinical dose metrics now compose
-directly with Aequitas and Asclepius response quantities, while fractions,
-indices, and probabilities retain their scalar contracts. Examples, tests, and
+directly with Aequitas and Asclepius response quantities. Examples, tests, and
 book snippets show explicit unit conversion at presentation boundaries.
