@@ -1245,6 +1245,7 @@ dependencies = [
  "helios-imaging",
  "helios-math",
  "helios-quantities",
+ "tyche-core",
 ]
 
 [[package]]
@@ -3757,8 +3758,7 @@ dependencies = [
 [[package]]
 name = "tyche-core"
 version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "481e5499c71b60c8255eda9de74309fbb247066e4534d7b89067bec25c011d8e"
+source = "git+https://github.com/ryancinsight/tyche?rev=8e9187ea1931be0e372322cb6a451f5dfd413433#8e9187ea1931be0e372322cb6a451f5dfd413433"
 dependencies = [
  "eunomia",
 ]

@@ -67,7 +67,8 @@ fn bench_dvh_queries(c: &mut Criterion) {
         b.iter(|| {
             let total = queries.iter().fold(0.0, |acc, &dose| {
                 acc + black_box(
-                    dvh.volume_fraction_at_dose(AbsorbedDose::from_base(black_box(dose))),
+                    dvh.volume_fraction_at_dose(AbsorbedDose::from_base(black_box(dose)))
+                        .into_base(),
                 )
             });
             black_box(total)

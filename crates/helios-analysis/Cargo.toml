@@ -12,6 +12,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+tyche-core.workspace = true
 aequitas = { workspace = true }
 asclepius = { workspace = true }
 eunomia = { workspace = true }

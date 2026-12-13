@@ -76,8 +76,10 @@ fn main() {
     println!("  D_max  = {:.2} Gy", dvh.max().in_unit::<Gray>());
 
     // Clinical coverage: V_95 and D_95 relative to prescription
-    let d95 = dvh.dose_at_volume_fraction(0.95);
-    let v95_pct = dvh.volume_fraction_at_dose(prescription * 0.95) * 100.0;
+    let d95 = dvh.dose_at_volume_fraction(
+        aequitas::systems::si::quantities::Dimensionless::from_base(0.95),
+    );
+    let v95_pct = dvh.volume_fraction_at_dose(prescription * 0.95).into_base() * 100.0;
     println!(
         "\n  D₉₅  = {:.2} Gy  ({:.1}% of Rx)",
         d95.in_unit::<Gray>(),
@@ -89,7 +91,7 @@ fn main() {
     );
 
     // ICRU-83 homogeneity index (lower = better)
-    let hi = dvh.homogeneity_index();
+    let hi = dvh.homogeneity_index().into_base();
     println!("  HI    = {hi:.4}  (0 = perfectly uniform)");
 
     // PTV-masked DVH: inner 15×15×15 sphere of ~40 mm radius
@@ -101,7 +103,9 @@ fn main() {
         let dk = (idx[2] as isize - centre_idx[2] as isize).pow(2);
         (di + dj + dk) as usize <= ptv_mask_radius * ptv_mask_radius
     });
-    let ptv_d95 = ptv_dvh.dose_at_volume_fraction(0.95);
+    let ptv_d95 = ptv_dvh.dose_at_volume_fraction(
+        aequitas::systems::si::quantities::Dimensionless::from_base(0.95),
+    );
     let ptv_mean = ptv_dvh.mean();
     println!(
         "\nPTV-masked DVH  ({} voxels inside r≤{} voxel radius)",
