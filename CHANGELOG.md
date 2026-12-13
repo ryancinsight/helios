@@ -11,6 +11,15 @@ under a Breaking subsection.
 
 ## [Unreleased]
 
+### Breaking
+
+- [major] `helios-analysis` now takes a `Dimensionless<T>` coverage fraction
+  for Dx and returns that quantity for Vx and the homogeneity index. Use
+  `dvh.d95()` for 95% coverage. See ADR 0006 and #274.
+- [patch] Tyche supplies exact upper-tail ranks and a checked mean for
+  masked and unmasked dose samples (#270, #287). `Dvh::from_samples`
+  consumes an existing vector of equal-volume Aequitas dose observations.
+
 ### Fixed
 
 - [patch] Preserve ROI noise under a common intensity or dose offset. A NaN

@@ -126,7 +126,9 @@ fn main() {
     let d_min = dvh.min();
     let d_max = dvh.max();
     let d_mean = dvh.mean();
-    let d_50 = dvh.dose_at_volume_fraction(0.5);
+    let d_50 = dvh.dose_at_volume_fraction(
+        aequitas::systems::si::quantities::Dimensionless::from_base(0.5),
+    );
 
     println!("\nDose summary (phantom volume = {} voxels):", N * N);
     println!("  D_min   = {:.4e} Gy", d_min.in_unit::<Gray>());
@@ -155,7 +157,12 @@ fn main() {
     let levels: Vec<f64> = (0..=20).map(|k| f64::from(k) / 20.0).collect();
     let doses: Vec<f64> = levels
         .iter()
-        .map(|&v| dvh.dose_at_volume_fraction(v).into_base())
+        .map(|&v| {
+            dvh.dose_at_volume_fraction(
+                aequitas::systems::si::quantities::Dimensionless::from_base(v),
+            )
+            .into_base()
+        })
         .collect();
     let monotone = doses.windows(2).all(|w| w[0] >= w[1] - 1e-12);
     assert!(monotone, "DVH must be non-increasing; got {doses:?}");

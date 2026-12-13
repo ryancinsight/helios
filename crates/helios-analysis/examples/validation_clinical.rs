@@ -132,7 +132,9 @@ fn main() {
     report_dvh("Spinal cord", &cord_dvh);
 
     // ── Clinical coverage assertions ──────────────────────────────────────────
-    let ptv_d95 = ptv_dvh.dose_at_volume_fraction(0.95);
+    let ptv_d95 = ptv_dvh.dose_at_volume_fraction(
+        aequitas::systems::si::quantities::Dimensionless::from_base(0.95),
+    );
     // Flat-top PTV: D₉₅ should be near prescription (60 Gy)
     assert!(
         ptv_d95 >= prescription * 0.90,
@@ -292,9 +294,11 @@ fn main() {
 }
 
 fn report_dvh(name: &str, dvh: &Dvh<f64>) {
-    let d95 = dvh.dose_at_volume_fraction(0.95);
+    let d95 = dvh.dose_at_volume_fraction(
+        aequitas::systems::si::quantities::Dimensionless::from_base(0.95),
+    );
     let mean = dvh.mean();
-    let hi = dvh.homogeneity_index();
+    let hi = dvh.homogeneity_index().into_base();
     println!(
         "  {name:<16} {:>6}   {:>8.2}     {:>7.2}    {hi:.4}",
         dvh.count(),

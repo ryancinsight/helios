@@ -16,7 +16,7 @@ evaluation metrics used in treatment plan review:
 
 | Metric | API | Clinical Meaning |
 |---|---|---|
-| D₉₅ | `dvh.dose_at_volume_fraction(0.95)` | 95% of volume receives ≥ D₉₅ |
+| D₉₅ | `dvh.d95()` | 95% of volume receives ≥ D₉₅ |
 | V₉₅% | `dvh.volume_fraction_at_dose(rx * 0.95)` | fraction receiving ≥ 95% Rx |
 | Homogeneity Index | `dvh.homogeneity_index()` | ICRU-83 (D₂−D₉₈)/D₅₀ |
 | Masked DVH | `Dvh::from_volume_masked(dose, mask)` | structure-specific DVH |
@@ -29,10 +29,10 @@ use helios_analysis::Dvh;
 
 let dvh = Dvh::from_volume(&dose_volume);
 let rx = AbsorbedDose::from_unit::<Gray>(60.0);
-let d95 = dvh.dose_at_volume_fraction(0.95);
+let d95 = dvh.d95();
 println!("D₉₅ = {:.2} Gy", d95.in_unit::<Gray>());
 let v95 = dvh.volume_fraction_at_dose(rx * 0.95);
-println!("HI  = {:.4}",    dvh.homogeneity_index());
+println!("HI  = {:.4}",    dvh.homogeneity_index().into_base());
 
 // PTV-masked DVH
 let ptv_dvh = Dvh::from_volume_masked(&dose, |[i, j, k]| ptv_mask[i][j][k]);
