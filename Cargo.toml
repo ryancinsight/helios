@@ -105,41 +105,41 @@ criterion = "0.5"
 # Atlas provider declarations shared by Helios workspace members.
 # ARCHITECTURE.md defines the layer map.
 # Imaging foundation (DICOM/MVCT I/O, registration, VTK).
-ritk-registration = "0.57.0"
+ritk-registration = "0.58.0"
 # Native DICOM parse/decode (CT/MVCT real-input path). ritk-dicom owns parsing,
 # typed attribute access, transfer-syntax dispatch, and pixel decoding.
-ritk-dicom = "0.6.0"
+ritk-dicom = "0.7.0"
 # Geometry kernel (binary MLC, collimators, jaws, patient meshes).
-gaia = { package = "gaia-mesh", version = "0.8.0", default-features = false }
-gaia-cartesian = "0.1.3"
+gaia = { package = "gaia-mesh", version = "0.9.0", default-features = false }
+gaia-cartesian = "0.3.0"
 # GPU compute (wgpu/WGSL pipelines, kernel caching) + orchestration.
-hephaestus-core = "0.32.0"
-hephaestus-wgpu = "0.32.0"
+hephaestus-core = "0.35.0"
+hephaestus-wgpu = "0.35.0"
 moirai = { version = "0.12.0", package = "moirai-runtime" }
 moirai-parallel = { version = "0.12.0", default-features = false, features = ["parallel"] }
 # Tensors, autodiff, optimizers, neural surrogates.
-coeus-core = "0.14.0"
-coeus-tensor = "0.14.0"
-coeus-autograd = "0.14.0"
-coeus-optim = "0.14.0"
+coeus-core = "0.15.0"
+coeus-tensor = "0.15.0"
+coeus-autograd = "0.15.0"
+coeus-optim = "0.15.0"
 # Biological-response laws and their Coeus tape construction.
-asclepius = "0.5.0"
+asclepius = "0.6.0"
 asclepius-coeus = "0.5.0"
 # Volumetric storage (HDF5/Zarr, compression).
 consus-core = { version = "0.5.0", features = ["std"] }
-consus-hdf5 = { version = "0.6.0", features = ["std"] }
+consus-hdf5 = { version = "0.6.1", features = ["std"] }
 consus-io = { version = "0.5.0", features = ["std"] }
 # Numeric datatype SSOT (Scalar seam: RealField/FloatElement/NumericElement).
-aequitas = { version = "0.5.0", default-features = false, features = ["std"] }
-proteus = { package = "proteus-mat", version = "0.3.0" }
-hyperion = { package = "hyperion-transport", version = "0.3.0" }
-eunomia = { version = "0.12.1" }
-tyche-core = "0.6.1"
-horae = { package = "horae-time", version = "0.4.0" }
+aequitas = { version = "0.11.0", default-features = false, features = ["std"] }
+proteus = { package = "proteus-mat", version = "0.5.0" }
+hyperion = { git = "https://github.com/ryancinsight/hyperion", rev = "6236cc02623a71b7ccb4108d8132832292cb49f3" }
+eunomia = { version = "0.13.2" }
+tyche-core = "0.7.0"
+horae = { package = "horae-time", version = "0.6.0" }
 # Array substrate + geometry primitives, and portable SIMD.
 # Helios installs its global allocator through helios-allocator.
-leto = { version = "0.52.0", default-features = false, features = ["std"] }
-hermes-simd = "0.10.0"
+leto = { version = "0.53.0", default-features = false, features = ["std"] }
+hermes-simd = "0.12.0"
 # Memory management / placement.
 #
 # Use the published allocator family shared by Leto and the spectral
@@ -148,14 +148,14 @@ hermes-simd = "0.10.0"
 # mnemosyne-memory is the allocator facade; `helios-allocator` installs its
 # `Mnemosyne` global allocator in programs (ADR 0018). Its `[lib] name` is
 # `mnemosyne`.
-mnemosyne = { version = "0.10.2", package = "mnemosyne-memory" }
-mnemosyne-core = { version = "0.3.0", package = "mnemosyne-memory-core" }
+mnemosyne = { version = "0.11.0", package = "mnemosyne-memory" }
+mnemosyne-core = { version = "0.3.1", package = "mnemosyne-memory-core" }
 # mnemosyne-arena: cache-line-aligned vectors, so the planning compute buffers
 # (the dense dose-influence matrix) load without alignment fixups in SIMD kernels.
-mnemosyne-arena = { version = "0.7.2" }
-themis = { version = "0.11.5", package = "themis-topology" }
+mnemosyne-arena = { version = "0.8.0" }
+themis = { version = "0.11.6", package = "themis-topology" }
 # Spectral / transform methods.
-apollo = { version = "0.31.0", package = "apollo-fft" }
+apollo = { version = "0.32.0", package = "apollo-fft" }
 
 [profile.dev]
 opt-level = 1
