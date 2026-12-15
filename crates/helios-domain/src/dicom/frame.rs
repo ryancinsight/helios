@@ -155,6 +155,9 @@ pub(super) fn read_slice(path: &std::path::Path) -> Result<SliceRaw, HeliosError
                 rescale_slope,
                 rescale_intercept,
             },
+            // Keeps the behaviour from before ritk-dicom 0.7: no sample is
+            // classified as Pixel Padding Value.
+            stored_padding: None,
         },
     )
     .map_err(|e| dicom_err("decode", e))?;

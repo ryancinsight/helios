@@ -118,10 +118,10 @@ hephaestus-wgpu = "0.35.0"
 moirai = { version = "0.12.0", package = "moirai-runtime" }
 moirai-parallel = { version = "0.12.0", default-features = false, features = ["parallel"] }
 # Tensors, autodiff, optimizers, neural surrogates.
-coeus-core = "0.15.0"
-coeus-tensor = "0.15.0"
-coeus-autograd = "0.15.0"
-coeus-optim = "0.15.0"
+coeus-core = "0.16.0"
+coeus-tensor = "0.16.0"
+coeus-autograd = "0.16.0"
+coeus-optim = "0.16.0"
 # Biological-response laws and their Coeus tape construction.
 asclepius = "0.6.0"
 asclepius-coeus = "0.5.0"
@@ -132,8 +132,8 @@ consus-io = { version = "0.5.0", features = ["std"] }
 # Numeric datatype SSOT (Scalar seam: RealField/FloatElement/NumericElement).
 aequitas = { version = "0.11.0", default-features = false, features = ["std"] }
 proteus = { package = "proteus-mat", version = "0.5.0" }
-hyperion = { git = "https://github.com/ryancinsight/hyperion", rev = "6236cc02623a71b7ccb4108d8132832292cb49f3" }
-eunomia = { version = "0.13.2" }
+hyperion = { package = "hyperion-transport", version = "0.4.0" }
+eunomia = { version = "0.13.5" }
 tyche-core = "0.7.0"
 horae = { package = "horae-time", version = "0.6.0" }
 # Array substrate + geometry primitives, and portable SIMD.
@@ -155,7 +155,7 @@ mnemosyne-core = { version = "0.3.1", package = "mnemosyne-memory-core" }
 mnemosyne-arena = { version = "0.8.0" }
 themis = { version = "0.11.6", package = "themis-topology" }
 # Spectral / transform methods.
-apollo = { version = "0.32.0", package = "apollo-fft" }
+apollo = { version = "0.33.0", package = "apollo-fft" }
 
 [profile.dev]
 opt-level = 1

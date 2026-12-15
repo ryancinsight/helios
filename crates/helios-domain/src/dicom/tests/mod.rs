@@ -97,17 +97,28 @@ fn missing_required_geometry_is_rejected_at_dicom_boundary() {
     }
 }
 
+/// Expected rejection: the exact Helios message, or only the stage prefix
+/// where a provider writes the rest.
+enum Reason {
+    Exact(&'static str),
+    Stage(&'static str),
+}
+
 #[test]
 fn missing_and_malformed_bits_stored_are_rejected_at_dicom_boundary() {
     let cases = [
-        (BitsStoredFixture::Missing, "BitsStored: missing BitsStored"),
         (
-            BitsStoredFixture::Value(17),
-            "decode: bits_stored=17 is outside 1..=bits_allocated (16)",
+            BitsStoredFixture::Missing,
+            Reason::Exact("BitsStored: missing BitsStored"),
         ),
+        // The decoder owns this rejection, so only its stage is pinned here:
+        // the wording after "decode: " belongs to ritk-dicom.
+        (BitsStoredFixture::Value(17), Reason::Stage("decode: ")),
         (
             BitsStoredFixture::Values([12, 16]),
-            "BitsStored: BitsStored (0028,0101) has cardinality=2; expected exactly 1",
+            Reason::Exact(
+                "BitsStored: BitsStored (0028,0101) has cardinality=2; expected exactly 1",
+            ),
         ),
     ];
 
@@ -125,7 +136,13 @@ fn missing_and_malformed_bits_stored_are_rejected_at_dicom_boundary() {
         );
 
         match load_ct_slice::<f64>(&path) {
-            Err(HeliosError::Dicom { reason }) => assert_eq!(reason, expected),
+            Err(HeliosError::Dicom { reason }) => match expected {
+                Reason::Exact(text) => assert_eq!(reason, text),
+                Reason::Stage(prefix) => assert!(
+                    reason.starts_with(prefix),
+                    "expected a {prefix:?} rejection, got {reason:?}"
+                ),
+            },
             Err(other) => panic!("unexpected DICOM error: {other}"),
             Ok(_) => panic!("missing or malformed BitsStored metadata was accepted"),
         }
