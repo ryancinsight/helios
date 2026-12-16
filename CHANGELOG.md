@@ -12,7 +12,12 @@ under a Breaking subsection.
 - [major] Use Horae 0.7 for helical delivery and align public Aequitas 0.11,
   Eunomia 0.13, Leto 0.53 and Coeus 0.16 types. Callers passing quantities
   or tensors must use the same provider versions. RITK Registration 0.59
-  and the Asclepius 0.6 pair use Git revisions pending registry qualification.
+  uses a Git revision pending registry qualification.
+
+### Changed
+
+- [patch] Take `asclepius` and `asclepius-coeus` 0.6.0 from crates.io in
+  place of the Git revision, now that both are published.
 
 ## [helios-solver 0.2.1]
 
