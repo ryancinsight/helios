@@ -29,11 +29,10 @@ item carries exactly one `milestone:` tag.
   H-021c, H-113). Exit: ADR 0019 cases 1-8 pass in f32/f64, fan rays match
   the parallel projector within the roundoff bound, and no declared Atlas
   provider stays locally substituted.
-- **M-interop**: clinical and scripting boundaries are typed (H-115, H-118,
-  H-118a) with the charset dependency externally blocked (H-073, reopens on
-  a maintained `dicom-encoding` release). Exit: DICOM-RT I/O round-trips
-  structure sets, the Python surface is typed with PEP 561 metadata, and
-  H-073 stays a recorded external hold.
+- **M-interop**: imaging and scripting boundaries are typed (H-115, H-118,
+  H-118a). Exit: DICOM-RT structure sets round-trip, the installed Python
+  surface is typed with PEP 561 metadata, and the locked native RITK DICOM
+  graph passes the H-073/H-129 charset and Chrono checks.
 - **M-book**: the book's claims resolve against the tree (H-110, H-111,
   H-116). Exit: the scripted chapter-body check reports zero unresolved
   paths, `mdbook test` executes a non-zero test count, and the figure tree
@@ -57,14 +56,29 @@ item carries exactly one `milestone:` tag.
 2. The H-112 evidence tier: a reference-engine comparison or a recorded,
    bounded decision with the exact blocker; this ADR does not pre-pick it.
 
+### Version and scope review — 2026-12-02
+
+The [versioned sprints](../../backlog.md#versioned-sprints-through-v100)
+sequence the ladder. The [crate checkpoints](../../CHECKLIST.md#crate-checkpoints)
+track actual package versions independently of the cohort label. A stable
+release candidate consists of an explicit package set, supported feature and
+platform matrix, public Rust and Python surface, and archived validation
+evidence. H-073/H-129 passed with the native RITK decoder and now carry a
+locked-graph regression check.
+
+The candidate research workflow comprises typed CT/HDF5 input, projection
+and reconstruction on supported geometry, delivery and calibrated dose,
+ROI/DVH evaluation, an inverse-planning handoff, and selected Python entry
+points. The scope review records the approved dose evidence tier, fixture
+and calibration bounds, supported backend geometry, and provider versions.
+Clinical commissioning, additional DICOM-RT objects, pose-bearing exact GPU
+projection, and other extensions require their own qualification evidence.
+
 ## Rejected alternatives
 
 - Freezing 1.0 on analytical self-consistency alone: H-112 records that
   dose without an independent tier repeats the oracle gap the stack's other
   members closed with published benchmarks.
-- Counting H-073 as a 1.0 gate: the charset dependency is external with no
-  maintained replacement published; it stays a recorded hold outside the
-  ladder's blocking path.
 
 ## Overturning evidence
 

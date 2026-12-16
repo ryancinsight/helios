@@ -9,14 +9,172 @@
 
 ## Stable release checklist
 
-Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Target 1.0.0. [Backlog item](backlog.md#helios-stable-qualification).
+Follow the [versioned sprints](backlog.md#versioned-sprints-through-v100) and
+[release scope](docs/adr/0021-release-scope-1-0.md). Use the
+[qualification plan](docs/v1-qualification.md) for the test inputs and expected
+outcomes. Attach each receipt to its checkpoint with the exact commit,
+package/feature set, toolchain and platform.
 
-- [x] [patch] Run H-HDF5-IEEE against the published 0.6.0 reader. Verify exact canonical bytes and values, datatype rejection for both datasets, and the contiguous read above 64 MiB.
-- [ ] [patch] Complete the delivered-dose comparison and projector value tests in M-dose-engine and M-imaging. Compare the actual dose and image results with their independent reference datasets.
-- [ ] [major] Exercise clinical and scripting boundaries plus the book and lock gates on the reviewed cohort. Obtain receipts for the declared public packages and replay a complete simulation from a clean consumer.
-- [ ] [patch] **0.2.2.** Use Domain 0.2.1 as the HDF5 baseline. Reopen the writer’s output with Consus, compare dataset values and representation, and repeat with an incompatible descriptor and a contiguous payload above 64 MiB. [Source and baseline](gap_audit.md#incremental-release-baseline).
-- [ ] [minor] **0.3.0 proposed for additive capability.** Follow the release scope’s independent-reference or documented bounded-decision path for delivered dose and check a projector on a known geometry. Assign any changed engine or imaging package its own version, then repeat the end-to-end simulation.
-- [ ] [major] **1.0.0-beta.1 → 1.0.0-rc.1 → 1.0.0.** Freeze the supported surface at beta. The packaged application reads the same study, computes the expected outputs and records reference versions and uncertainty bounds. Repeat the applicable exits on the exact RC before stable promotion. Run the [release scope](docs/adr/0021-release-scope-1-0.md) exits and attach reviewed, exact-revision evidence for this member’s [Atlas qualification criteria](https://github.com/ryancinsight/atlas/blob/17b0124a7548ad81e817284afc5cb115c1d1bc78/docs/parity/repositories.json).
+- [x] H-HDF5-IEEE against published Consus HDF5 0.6.0. Exact canonical bytes
+  and values, datatype rejection for both datasets, and the contiguous read
+  above 64 MiB passed. Preserve this as the storage regression baseline.
+  [Evidence and close-out](https://github.com/ryancinsight/helios/pull/239)
+- [x] Establish the typed sinogram geometry baseline at the Imaging 0.3.0
+  source tag. Preserve single-offset forward projection, the complete
+  uniform half-turn FBP contract, and limited-angle SIRT.
+  [Implementation and tests](https://github.com/ryancinsight/helios/pull/236)
+- [x] Verify the 11 cached 0.2.0 archives against their checksums and source
+  revisions. Replay the registry-only CT/HDF5/registration/fluence/planning
+  smoke test with Imaging 0.2.0 and Domain/Solver 0.2.1.
+  [Baseline and remaining receipts](docs/v1-qualification.md#reviewed-baseline)
+
+### Numbered sprint checklist
+
+Use the backlog's deliverable and exit for each checkbox. Record the exact
+source SHA and gate result before checking it. When an exit needs more work,
+add the next patch number and carry the failed evidence forward. Stable
+promotion includes the [Atlas qualification record](https://github.com/ryancinsight/atlas/blob/17b0124a7548ad81e817284afc5cb115c1d1bc78/docs/parity/repositories.json).
+
+**[v0.2 series — active cohort](backlog.md#sprint-series-v02)**
+
+- [ ] `v0.2.2` — Match archive, manifest, checksum and source-tag ledger.
+- [ ] `v0.2.3` — Verify Imaging registry outcome and clean typed Rust consumer.
+- [ ] `v0.2.4` — Prove package-specific release gate and rejection paths.
+- [ ] `v0.2.5` — Reconcile live PyPI and the independently built wheel.
+- [ ] `v0.2.6` — Verify solver exponential error bounds on named targets.
+- [ ] `v0.2.7` — Demonstrate the revised tolerances reject an amplified error.
+- [ ] `v0.2.8` — Check ROI oracles and negative controls in both precisions.
+- [ ] `v0.2.9` — Accept the verified starting package cohort and known discrepancies.
+
+**[v0.3 series — projection and registration](backlog.md#sprint-series-v03)**
+
+- [ ] `v0.3.0` — Record fallible API contract, callers and regression inputs.
+- [ ] `v0.3.1` — Bound checked ray counts and preserve the divisible-chord oracle.
+- [ ] `v0.3.2` — Reject negative physical attenuation before reduction.
+- [ ] `v0.3.3` — Propagate invalid geometry and preserve legitimate misses.
+- [ ] `v0.3.4` — Reject mismatched physical grids in both registration modes.
+- [ ] `v0.3.5` — Verify exact cell paths, pose and boundary cases.
+- [ ] `v0.3.6` — Verify signed fan mappings against analytic and parallel rays.
+- [ ] `v0.3.7` — Check coordinate conversion values, bounds and cost.
+- [ ] `v0.3.8` — Replay reconstruction and provider compatibility.
+- [ ] `v0.3.9` — Qualify packages and test downstream API migration.
+
+**[v0.4 series — calibrated dose and metrics](backlog.md#sprint-series-v04)**
+
+- [ ] `v0.4.0` — Review physical units, normalization and stated model.
+- [ ] `v0.4.1` — Preserve areal loss and prove invalid outputs stay untouched.
+- [ ] `v0.4.2` — Verify coefficient roles and independent water anchors.
+- [ ] `v0.4.3` — Match calibrated absolute scale and finite-bin reference.
+- [ ] `v0.4.4` — Prove receiving mass/spacing and scatter accounting.
+- [ ] `v0.4.5` — Test DVH values, invalid samples and empty ROI.
+- [ ] `v0.4.6` — Check gamma sample counts, extreme bounds and outcomes.
+- [ ] `v0.4.7` — Measure ROI performance and replay conversion oracles.
+- [ ] `v0.4.8` — Attach H-112 reference, uncertainties and failing controls.
+- [ ] `v0.4.9` — Accept the dose scope and replay known-scale dose-to-DVH.
+
+**[v0.5 series — inverse planning](backlog.md#sprint-series-v05)**
+
+- [ ] `v0.5.0` — Specify linear effective-fluence and indexing semantics.
+- [ ] `v0.5.1` — Reject invalid shapes and capacity before allocating.
+- [ ] `v0.5.2` — Verify the native optimizer's step, inputs and convergence.
+- [ ] `v0.5.3` — Match Coeus gradients and exercise feature/error parity.
+- [ ] `v0.5.4` — Match produced influence bases to direct simulation.
+- [ ] `v0.5.5` — Reproduce mixed-weight dose, objective and ROI landmarks.
+- [ ] `v0.5.6` — Measure construction copies and iteration allocations.
+- [ ] `v0.5.7` — Demonstrate the capacity limit and supported workloads.
+- [ ] `v0.5.8` — Run Rust/Python optimizer migration and example cases.
+- [ ] `v0.5.9` — Qualify the planning package(s) and record memory budgets.
+
+**[v0.6 series — CT, RTSTRUCT and archive interoperability](backlog.md#sprint-series-v06)**
+
+- [ ] `v0.6.0` — Define the accepted object, identity and coordinate scope.
+- [ ] `v0.6.1` — Verify frame class, signed bits and calibrated HU.
+- [ ] `v0.6.2` — Validate series/frame UID and duplicate rejection.
+- [ ] `v0.6.3` — Compare oblique LPS landmarks with independent values.
+- [ ] `v0.6.4` — Pin the typed RITK RTSTRUCT provider and test identity.
+- [ ] `v0.6.5` — Verify contour topology and broken-reference behavior.
+- [ ] `v0.6.6` — Check rasterized holes, ROI volume and oblique landmarks.
+- [ ] `v0.6.7` — Verify RTSTRUCT round trip with a separate reader.
+- [ ] `v0.6.8` — Replay licensed CT/RTSTRUCT and canonical HDF5 checks.
+- [ ] `v0.6.9` — Qualify the released provider and clean feature matrix.
+
+**[v0.7 series — Python](backlog.md#sprint-series-v07)**
+
+- [ ] `v0.7.0` — Pin supported ABI, workflow, types and errors.
+- [ ] `v0.7.1` — Check installed input validation on current exports.
+- [ ] `v0.7.2` — Inspect PEP 561 wheel metadata and run strict typing.
+- [ ] `v0.7.3` — Exercise the thin CT binding, ownership and GIL behavior.
+- [ ] `v0.7.4` — Match clean Python values/rejections against Rust.
+- [ ] `v0.7.5` — Pass fresh installs at the Python and platform bounds.
+- [ ] `v0.7.6` — Match wheel, sdist, ABI tags and artifact checksums.
+- [ ] `v0.7.7` — Rehearse protected PyPI promotion and version rejection.
+- [ ] `v0.7.8` — Run installed-user examples and migration checks.
+- [ ] `v0.7.9` — Qualify the distribution and exact support matrix.
+
+**[v0.8 series — GPU and performance](backlog.md#sprint-series-v08)**
+
+- [ ] `v0.8.0` — Bound the advertised CPU/WGPU capability matrix.
+- [ ] `v0.8.1` — Reject over-budget rays before GPU dispatch.
+- [ ] `v0.8.2` — Exercise geometry, step and value errors without an adapter.
+- [ ] `v0.8.3` — Match live GPU projection to independent chord/CPU values.
+- [ ] `v0.8.4` — Match live HU mapping and transmission to CPU.
+- [ ] `v0.8.5` — Test explicit fallback, CPU-only and unsupported pose.
+- [ ] `v0.8.6` — Attach live results for advertised adapters and drivers.
+- [ ] `v0.8.7` — Verify the benchmark schedule, instrument and verdict.
+- [ ] `v0.8.8` — Capture replicated timing and peak memory on fixed inputs.
+- [ ] `v0.8.9` — Review perf budgets, device scope and package receipts.
+
+**[v0.9 series — integrated candidate](backlog.md#sprint-series-v09)**
+
+- [ ] `v0.9.0` — Draft the supported package/API/file/feature inventory.
+- [ ] `v0.9.1` — Replay historical input and archive compatibility.
+- [ ] `v0.9.2` — Replay the complete versioned CT-to-plan research study.
+- [ ] `v0.9.3` — Verify reverse consumers, type identity and allocator rules.
+- [ ] `v0.9.4` — Check the book, executable examples, links and figures.
+- [ ] `v0.9.5` — Pass the feature, compiler, wheel and GPU support matrix.
+- [ ] `v0.9.6` — Dry-run package bundles and SemVer in dependency order.
+- [ ] `v0.9.7` — Rehearse exact Python distributions and doc promotion.
+- [ ] `v0.9.8` — Rehearse partial release recovery and verify board closure.
+- [ ] `v0.9.9` — Approve beta scope, references and eligibility for freeze.
+
+**[Stable qualifiers](backlog.md#sprint-series-v10)**
+
+- [ ] `v1.0.0-beta.1` — Freeze approved contracts and pass exact beta migration.
+- [ ] `v1.0.0-rc.1` — Run fmt, warning-denied Clippy/rustdoc, locked Nextest and doctests, package/SemVer, book and benchmark gates and clean-consumer replay with zero open in-scope correctness blockers.
+- [ ] `v1.0.0` — Promote dependency-first from approved RC source and confirm published package, wheel, consumer and Atlas receipts.
+
+### Crate checkpoints
+
+Baselines are manifest versions at [reviewed main](https://github.com/ryancinsight/helios/tree/640b7f9b638a548532ffbd60b1c93d8c0700d1b7).
+Each crate works through its applicable numbered repository sprints below.
+Record its actual version at each sprint exit. A package patch series records
+every increment from its current `z` through `.9` or beyond when continued
+qualification is needed, using the current artifact for evidence-only slots.
+The planned package version is the next candidate when the scoped change
+ships. Derive publish order and dependent bumps from the final API/type
+changes and normalized manifests. Split inherited versions where needed for
+selective releases.
+
+| Package | Manifest baseline | Numbered development sprints and candidate package versions | Required crate evidence before stable |
+| --- | --- | --- | --- |
+| `helios-allocator` | `0.1.0` | `v0.2.2`, `v0.2.4` and `v0.5.6` verify archive, macro and allocations. Candidate `0.1.1` if compatibility work ships. `v0.9.3` and `v0.9.5` qualify independently. | Example/binary installs the allocator once; library dependency graph keeps allocator selection with the application. Verify supported compiler floor. |
+| `helios-quantities` | `0.2.0` | `v0.3.0`–`v0.3.2` and `v0.4.0`–`v0.4.2` verify shared errors and unit contracts. Candidate `0.2.1` for compatible corrections or `0.3.0` for new public contracts. | Aequitas unit identity, invalid-value rejection, and checked conversion cases at f32/f64. |
+| `helios-math` | `0.2.0` | `v0.3.1`, `v0.3.5`, `v0.3.7` and `v0.6.3` qualify geometry/index helpers. Candidate `0.2.1` for compatible fixes. `v0.9.3` and `v0.9.5` qualify consumers. | Default and reduced features; Leto/Gaia geometry and Eunomia scalar identity in a downstream compile. |
+| `helios-domain` | `0.2.1` | `v0.2.2`–`v0.2.3` reconcile published storage and CT. `v0.6.0`–`v0.6.9` work toward `0.3.0` for typed RTSTRUCT; `0.2.2` if an earlier compatible fix ships. | Oblique grid and native CT values, RT references, storage fixtures and feature matrix. |
+| `helios-physics` | `0.2.0` | `v0.4.0`–`v0.4.3` qualify material/spectrum/calibration. Candidate `0.3.0` if a public adapter ships; a compatible correction starts at `0.2.1`. | HU calibration bounds and reference physics values; one Hyperion coefficient and Proteus density identity. |
+| `helios-solver` | `0.2.1` | `v0.2.6`–`v0.2.7` verify existing kernels; compatible fixes start at `0.2.2`. Target `0.3.0` after `v0.3.9` for fallible projection and `0.4.0` after `v0.4.9` for calibrated dose. | ADR 0019 values, bounded march, conservation, absolute dose, reference comparison and CPU/GPU differential. |
+| `helios-analysis` | `0.2.0` | `v0.2.8` compatible ROI work can qualify `0.2.1`. `v0.4.5`–`v0.4.9` calibrate metrics for `0.3.0` if the public contract changes. `v0.6.5`–`v0.6.9` add contour integration in the next eligible minor. | DVH units, gamma normalization, ROI edge cases and numerical rounding in both precisions. |
+| `helios-imaging` | `0.3.0` | `v0.2.3` reconcile source and registry. `v0.3.0`–`v0.3.9` work toward `0.4.0` for fallible projection/fan/registration migration. `0.3.1` applies to a compatible fix on a confirmed 0.3.0 release. | Geometry/reconstruction matrix, signed chord oracles, differential registration, and Apollo FFT/RITK dispatch. |
+| `helios-simulation` | `0.2.0` | `v0.3.3`–`v0.3.9` migrate caller errors. `v0.4.3`–`v0.4.9` finish calibrated delivery, then `v0.5.4`–`v0.5.9` expose the influence seam. Assign `0.3.0` to the first changed public cohort and the next available minor to later public changes. | Helical delivery, typed dose/fluence and portal, known-scale replay and H-114 handoff. |
+| `helios-planning` | `0.2.0` | `v0.5.0`–`v0.5.9` target `0.3.0` for H-142/H-114; compatible follow-up starts at `0.3.1`. | Direct/composed dose, hand/autodiff gradients, checked dimensions, layout and peak memory. |
+| `helios-gpu` | `0.2.0` | `v0.8.0`–`v0.8.9` qualify dispatch. Candidate `0.2.1` for compatible fixes or `0.3.0` for a public capability/dispatch change. | Live CPU/WGPU parity, backend errors, memory limits and supported geometry. |
+| `helios-python` | `0.2.0` (Cargo) | `v0.2.5` reconcile distribution. `v0.5.8` exercises optimizer migration. `v0.7.0`–`v0.7.9` target `0.3.0` for workflow bindings after any compatible `0.2.1` package repair. | Clean installed wheel, ABI/platform and stub tests; verify Cargo, wheel and PyPI versions independently. |
+| `xtask` | `0.1.0` (internal) | `v0.5.6` instrument allocations, `v0.8.7`–`v0.8.8` complete H-120, and `v0.9.4`/`v0.9.6` rehearse book and release. | Benchmark/book tooling preserves commands and verdicts. `publish = false` stays in effect. |
+
+Every approved public package has a `1.0.0` checkpoint after beta and RC.
+Record its public surface, feature matrix, consumer and distribution evidence
+before assigning `1.0.0`. Where a package remains on 0.x, record the authority's
+scope decision and its supported dependency role in the stable cohort.
 
 ## Release target 0.2.0
 
