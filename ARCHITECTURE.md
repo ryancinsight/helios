@@ -4,8 +4,9 @@ Helios (Helios-rs) is an **integrator** repository in the Atlas multi-repo stack
 a Cargo workspace that composes the Atlas foundation/infrastructure/domain crates
 into a unified platform for radiation-therapy simulation/planning and radiation
 imaging. Its crates form a **unidirectional, layered** dependency graph.
-Atlas providers come from crates.io. RITK DICOM and Registration share
-the Aequitas 0.5 and Leto 0.52 provider graph.
+Helios uses Horae 0.7, Aequitas 0.11, Eunomia 0.13 and Leto 0.53.
+RITK Registration uses a pinned source revision until the
+registry archive supports these provider versions.
 
 ## Layering (unidirectional; dependencies point inward/upward only)
 

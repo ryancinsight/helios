@@ -5,6 +5,15 @@ All notable changes to Helios are documented here. Format follows
 [SemVer 2.0.0](https://semver.org/). Pre-1.0: minor bumps may break, documented
 under a Breaking subsection.
 
+## Unreleased
+
+### Breaking
+
+- [major] Use Horae 0.7 for helical delivery and align public Aequitas 0.11,
+  Eunomia 0.13, Leto 0.53 and Coeus 0.16 types. Callers passing quantities
+  or tensors must use the same provider versions. RITK Registration 0.59
+  and the Asclepius 0.6 pair use Git revisions pending registry qualification.
+
 ## [helios-solver 0.2.1]
 
 - [patch] Decode attenuation-volume samples through one validated cm⁻¹ adapter for parallel primary fluence and ray TERMA. Both paths pass physical lengths from millimetre geometry to Hyperion.

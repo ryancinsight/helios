@@ -31,9 +31,11 @@ helios-math                                             numerics (Scalar seam)
 helios-quantities                                       foundation
 ```
 
-Helios uses published Atlas providers. The lock resolves one Aequitas 0.5.0,
-Eunomia 0.12.1, and Leto 0.52.0 with RITK DICOM 0.6.0 and Registration
-0.57.0. Hyperion owns photon/optical
+Helios uses Horae 0.7 with Aequitas 0.11, Eunomia 0.13 and Leto 0.53.
+Asclepius and its Coeus adapter share a Git revision until both 0.6 archives
+are available. RITK DICOM comes from crates.io. Registration uses Git while
+0.59 awaits publication. Verify both registry packages before releasing
+the next Helios cohort. Hyperion owns photon/optical
 coefficient validation and transport laws; Proteus owns material density;
 Helios owns CT calibration, spatial projection, dose, imaging, and delivery.
 Helios does not mirror or re-export either provider vocabulary. Full crate
