@@ -230,7 +230,8 @@ checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 [[package]]
 name = "asclepius"
 version = "0.6.0"
-source = "git+https://github.com/ryancinsight/asclepius.git?rev=9318413188373a0f1a35a5dff9c6392d0cb249dc#9318413188373a0f1a35a5dff9c6392d0cb249dc"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b0a37098f7df061893b8706e42387883755676b0a6aecc39675c0dc2e972060e"
 dependencies = [
  "aequitas 0.11.0",
  "eunomia 0.13.5",
@@ -239,7 +240,8 @@ dependencies = [
 [[package]]
 name = "asclepius-coeus"
 version = "0.6.0"
-source = "git+https://github.com/ryancinsight/asclepius.git?rev=9318413188373a0f1a35a5dff9c6392d0cb249dc#9318413188373a0f1a35a5dff9c6392d0cb249dc"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0a505fe0a394c2e23fd9c96ef2f11193c145ccfb97defbc62c920cd43651e726"
 dependencies = [
  "aequitas 0.11.0",
  "asclepius",
@@ -3619,7 +3621,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

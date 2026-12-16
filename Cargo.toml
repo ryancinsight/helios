@@ -125,9 +125,8 @@ coeus-tensor = "0.16.0"
 coeus-autograd = "0.16.0"
 coeus-optim = "0.16.1"
 # Biological-response laws and their Coeus tape construction.
-# Use the same source for VolumeEffect and the Coeus adapter until both 0.6 packages are published.
-asclepius = { version = "0.6.0", git = "https://github.com/ryancinsight/asclepius.git", rev = "9318413188373a0f1a35a5dff9c6392d0cb249dc" }
-asclepius-coeus = { version = "0.6.0", git = "https://github.com/ryancinsight/asclepius.git", rev = "9318413188373a0f1a35a5dff9c6392d0cb249dc" }
+asclepius = "0.6.0"
+asclepius-coeus = "0.6.0"
 # Volumetric storage (HDF5/Zarr, compression).
 consus-core = { version = "0.5.0", features = ["std"] }
 consus-hdf5 = { version = "0.6.0", features = ["std"] }
