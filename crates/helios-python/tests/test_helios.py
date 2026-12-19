@@ -77,3 +77,25 @@ def test_optimize_beam_weights_rejects_shape_mismatch() -> None:
     # prescription length (1) != voxels (2).
     with pytest.raises(ValueError):
         helios.optimize_beam_weights([1.0, 0.0, 0.0, 1.0], 2, 2, [1.0], 10, 0.1)
+
+
+@pytest.mark.parametrize("bad_step", [0.0, -0.5, float("nan"), float("inf"), 2.0, 3.0])
+def test_optimize_beam_weights_rejects_invalid_or_divergent_step(bad_step: float) -> None:
+    # A = [[1]] has ||A^T A||_2 = 1, so safe steps satisfy 0 < step < 2.
+    with pytest.raises(ValueError):
+        helios.optimize_beam_weights([1.0], 1, 1, [1.0], 10, bad_step)
+
+
+@pytest.mark.parametrize("bad_val", [float("nan"), float("inf"), float("-inf")])
+def test_optimize_beam_weights_rejects_nonfinite_inputs(bad_val: float) -> None:
+    with pytest.raises(ValueError):
+        helios.optimize_beam_weights([bad_val], 1, 1, [1.0], 10, 0.5)
+    with pytest.raises(ValueError):
+        helios.optimize_beam_weights([1.0], 1, 1, [bad_val], 10, 0.5)
+
+
+def test_optimize_beam_weights_convergent_near_bound_and_zero_matrix() -> None:
+    w = helios.optimize_beam_weights([1.0], 1, 1, [1.0], 200, 1.9)
+    assert w[0] == pytest.approx(1.0, abs=1e-4)
+    z = helios.optimize_beam_weights([0.0, 0.0, 0.0, 0.0], 2, 2, [1.0, 2.0], 10, 1.0)
+    assert list(z) == [0.0, 0.0]
