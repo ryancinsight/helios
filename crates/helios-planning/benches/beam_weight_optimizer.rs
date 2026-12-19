@@ -51,6 +51,7 @@ fn bench_optimizer(c: &mut Criterion) {
                         black_box(ITERATIONS),
                         black_box(step),
                     )
+                    .expect("valid benchmark inputs and convergent step")
                 });
             },
         );

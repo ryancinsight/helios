@@ -202,7 +202,8 @@ pub fn objective_value<T: Scalar + ScratchElement>(
         "objective_value::prescription",
     )?;
     let zero = <T as NumericElement>::ZERO;
-    let dose = influence.apply(x)?;
+    let mut dose = vec![zero; voxels];
+    influence.apply_into(x, &mut dose);
     let sum_sq = dose.iter().zip(prescription).fold(zero, |acc, (&di, &pi)| {
         let e = di - pi;
         acc + e * e

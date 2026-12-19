@@ -26,7 +26,7 @@ pub struct HelicalProjection<T: GeometryScalar> {
     pub projection: usize,
     /// Gantry angle at this projection (rad).
     pub gantry_angle_rad: Angle<T>,
-    /// Couch position at this projection (mm).
+    /// Couch position at this projection (mm), relative to `mu.grid().origin().z`.
     pub couch_mm: Length<T>,
     /// Central-ray optical depth `∫μ dl`.
     pub optical_depth: Dimensionless<T>,
