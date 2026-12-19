@@ -214,10 +214,13 @@ fn main() {
     )
     .expect("attenuation map satisfies Hyperion's transport contract");
 
-    // Analysis. The gamma comparison field is the dose uniformly scaled, not the
-    // dose itself: comparing a distribution with itself is 100% by construction
-    // and measures nothing. A 2% offset sits inside the 3% criterion and must
-    // pass everywhere; the 6% offset is the negative control that must not.
+    // Analysis. `dose` inherits the uncalibrated areal-energy unit (J/m²) of
+    // `leaf_fluence` until a `μ_en/ρ` or mass-thickness calibration exists, so
+    // wrapping `peak_dose` as `AbsorbedDose` is strictly a relative-scale
+    // comparison. The gamma comparison field is uniformly scaled (comparing a
+    // distribution with itself is 100% by construction): a 2% offset sits
+    // inside the 3% criterion and must pass everywhere; the 6% offset is the
+    // negative control that must not.
     let dvh = Dvh::from_volume(&dose);
     let peak_dose = peak(&dose);
     let scaled_pass_rate = |scale: f64| {

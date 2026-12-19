@@ -107,7 +107,7 @@ fn main() {
     // ── 4. CT number → density calibration ───────────────────────────────────
 
     println!("\nCT calibration (HU → relative electron density → mass density):");
-    let water_density = 1.0_f64; // g/cm³
+    let water_density = DensityQuantity::from_unit::<GramPerCubicCentimeter>(1.0_f64);
     let test_materials: &[(&str, f64)] = &[
         ("Air", -1000.0),
         ("Lung", -800.0),
@@ -118,7 +118,7 @@ fn main() {
     ];
     for &(name, hu) in test_materials {
         let rho_rel = relative_electron_density_from_hu(hu);
-        let rho = mass_density_from_hu(hu, water_density);
+        let rho = mass_density_from_hu(hu, water_density).in_unit::<GramPerCubicCentimeter>();
         println!("  {name:<16}  HU={hu:>6.0}  ρ_rel={rho_rel:.3}  ρ={rho:.3} g/cm³");
     }
 

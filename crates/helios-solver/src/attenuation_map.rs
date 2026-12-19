@@ -4,7 +4,7 @@ use core::fmt;
 
 use aequitas::systems::si::{
     quantities::{MassDensity as DensityQuantity, ReciprocalLength},
-    units::{GramPerCubicCentimeter, PerCentimeter},
+    units::PerCentimeter,
 };
 use eunomia::UnitScalar;
 use helios_domain::Volume;
@@ -81,17 +81,13 @@ pub fn attenuation_map<T: Scalar + UnitScalar>(
     mass_attenuation: MassAttenuation<T>,
     water_density: DensityQuantity<T>,
 ) -> Result<Volume<T>, AttenuationMapError<T>> {
-    let water_density_g_cm3: T = water_density.in_unit::<GramPerCubicCentimeter>();
     let grid = *ct_hu.grid();
     let values = ct_hu
         .as_slice()
         .iter()
         .copied()
         .map(|hu| {
-            let density = mass_density_from_hu(hu, water_density_g_cm3);
-            let density = MassDensity::new(DensityQuantity::from_unit::<GramPerCubicCentimeter>(
-                density,
-            ))?;
+            let density = MassDensity::new(mass_density_from_hu(hu, water_density))?;
             Ok(mass_attenuation
                 .to_linear(density)?
                 .in_unit::<PerCentimeter>())
@@ -110,7 +106,7 @@ mod tests {
     use super::*;
     use aequitas::systems::si::{
         quantities::{AreaPerMass, Length},
-        units::{Millimeter, SquareCentimeterPerGram},
+        units::{GramPerCubicCentimeter, Millimeter, SquareCentimeterPerGram},
     };
     use eunomia::assert_relative_eq;
     use helios_domain::VoxelGrid;

@@ -1,6 +1,6 @@
 use aequitas::systems::si::{
-    quantities::Energy,
-    units::{MegaElectronVolt, SquareCentimeterPerGram},
+    quantities::{Energy, MassDensity},
+    units::{GramPerCubicCentimeter, MegaElectronVolt, SquareCentimeterPerGram},
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -18,7 +18,7 @@ pub(crate) fn checked_energy_mev(energy_mev: f64) -> PyResult<f64> {
 /// Total Thomson (classical) scattering cross-section `σ_T` (m²/electron).
 #[pyfunction]
 pub(crate) fn thomson_cross_section() -> f64 {
-    helios_physics::thomson_cross_section::<f64>()
+    helios_physics::thomson_cross_section::<f64>().into_base()
 }
 
 /// Total Klein–Nishina Compton cross-section (m²/electron) at `energy_mev`.
@@ -27,9 +27,12 @@ pub(crate) fn thomson_cross_section() -> f64 {
 #[pyfunction]
 pub(crate) fn klein_nishina_cross_section(energy_mev: f64) -> PyResult<f64> {
     let e = checked_energy_mev(energy_mev)?;
-    Ok(helios_physics::klein_nishina_cross_section::<f64>(
-        Energy::from_unit::<MegaElectronVolt>(e),
-    ))
+    Ok(
+        helios_physics::klein_nishina_cross_section::<f64>(Energy::from_unit::<MegaElectronVolt>(
+            e,
+        ))
+        .into_base(),
+    )
 }
 
 /// Compton mass attenuation coefficient (μ/ρ, cm²/g) at `energy_mev` for a
@@ -40,10 +43,10 @@ pub(crate) fn klein_nishina_cross_section(energy_mev: f64) -> PyResult<f64> {
 #[pyfunction]
 pub(crate) fn compton_mass_attenuation(energy_mev: f64, z_over_a: f64) -> PyResult<f64> {
     let e = checked_energy_mev(energy_mev)?;
-    let electrons_per_gram = helios_physics::electrons_per_gram::<f64>(z_over_a);
+    let electron_density = helios_physics::electrons_per_gram::<f64>(z_over_a);
     Ok(helios_physics::compton_mass_attenuation::<f64>(
         Energy::from_unit::<MegaElectronVolt>(e),
-        electrons_per_gram,
+        electron_density,
     )
     .in_unit::<SquareCentimeterPerGram>())
 }
@@ -52,5 +55,9 @@ pub(crate) fn compton_mass_attenuation(energy_mev: f64, z_over_a: f64) -> PyResu
 /// given the reference `water_density_g_cm3`.
 #[pyfunction]
 pub(crate) fn mass_density_from_hu(hu: f64, water_density_g_cm3: f64) -> f64 {
-    helios_physics::mass_density_from_hu::<f64>(hu, water_density_g_cm3)
+    helios_physics::mass_density_from_hu::<f64>(
+        hu,
+        MassDensity::from_unit::<GramPerCubicCentimeter>(water_density_g_cm3),
+    )
+    .in_unit::<GramPerCubicCentimeter>()
 }

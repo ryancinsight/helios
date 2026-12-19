@@ -51,11 +51,11 @@ fn main() {
     println!("=== Compton Scattering Physics ===\n");
 
     // ── 1. Thomson vs Klein–Nishina low-energy limit ──────────────────────────
-    let sigma_t: f64 = thomson_cross_section();
+    let sigma_t: f64 = thomson_cross_section().into_base();
     println!("Thomson cross section  σ_T = {sigma_t:.4e} m²/electron");
 
     // At 1 keV, KN should be within 0.1% of Thomson
-    let sigma_kn_1kev: f64 = klein_nishina_cross_section(photon_energy(0.001_f64));
+    let sigma_kn_1kev: f64 = klein_nishina_cross_section(photon_energy(0.001_f64)).into_base();
     let ratio_1kev = sigma_kn_1kev / sigma_t;
     println!("KN at 1 keV / σ_T     = {ratio_1kev:.6}  (expected ≈ 1.0)");
     assert!(
@@ -82,7 +82,7 @@ fn main() {
     ];
 
     for (&e, &lbl) in energies_mev.iter().zip(labels.iter()) {
-        let sigma: f64 = klein_nishina_cross_section(photon_energy(e));
+        let sigma: f64 = klein_nishina_cross_section(photon_energy(e)).into_base();
         let ratio = sigma / sigma_t;
         println!("  {lbl:<14}  {sigma:.4e}   {ratio:.4}");
     }
@@ -90,7 +90,7 @@ fn main() {
     // Verify monotonic decrease (cross section decreases with energy)
     let sigmas: Vec<f64> = energies_mev
         .iter()
-        .map(|&e| klein_nishina_cross_section(photon_energy(e)))
+        .map(|&e| klein_nishina_cross_section(photon_energy(e)).into_base())
         .collect();
     let monotone = sigmas.windows(2).all(|w| w[0] > w[1]);
     assert!(
@@ -129,7 +129,7 @@ fn main() {
     // ── 4. Compton mass attenuation for NIST materials ────────────────────────
     println!("Compton mass attenuation μ_C/ρ at 100 keV:");
     // Water Z/A ≈ 0.5551 → electrons per gram ≈ 3.343×10²³ e⁻/g
-    let e_per_g_water: f64 = electrons_per_gram(0.5551_f64);
+    let e_per_g_water = electrons_per_gram(0.5551_f64);
     for &(label, energy) in &[("100 keV", 0.1_f64), ("6 MeV", 6.0_f64)] {
         let mu_rho: MassAttenuation<f64> =
             compton_mass_attenuation(photon_energy(energy), e_per_g_water);
@@ -142,8 +142,9 @@ fn main() {
 
     // ── 5. Energy-transfer cross section ─────────────────────────────────────
     println!();
-    let sigma_tr_6mv: f64 = compton_energy_transfer_cross_section(photon_energy(6.0_f64));
-    let sigma_tot_6mv: f64 = klein_nishina_cross_section(photon_energy(6.0_f64));
+    let sigma_tr_6mv: f64 =
+        compton_energy_transfer_cross_section(photon_energy(6.0_f64)).into_base();
+    let sigma_tot_6mv: f64 = klein_nishina_cross_section(photon_energy(6.0_f64)).into_base();
     println!(
         "At 6 MeV:  σ_tr/σ_KN = {:.4}  (energy-transfer fraction check: {:.4})",
         sigma_tr_6mv / sigma_tot_6mv,
