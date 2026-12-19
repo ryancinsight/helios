@@ -320,4 +320,86 @@ mod tests {
     fn oriented_scatter_peaks_downstream_of_the_source_in_double_precision() {
         oriented_scatter_peaks_downstream_of_the_source::<f64>();
     }
+
+    fn directional_convolve_matches_exact_axis_at_quarter_turn<T>()
+    where
+        T: ShippedScalar + helios_math::GeometryScalar,
+    {
+        let cast = <T as helios_math::FloatElement>::from_f64;
+        let zero = cast(0.0);
+        let one = cast(1.0);
+        let spacing = cast(2.0);
+        let grid = VoxelGrid::<T>::axis_aligned(
+            [9, 9, 9],
+            [Length::from_unit::<Millimeter>(spacing); 3],
+            P3::new(zero, zero, zero),
+        )
+        .expect("valid grid");
+        let ones = Volume::from_shape_fn(grid, |_| one);
+        let kernel = [one, one, one];
+        let step = Length::from_unit::<Millimeter>(spacing);
+        let half_pi = cast(std::f64::consts::FRAC_PI_2);
+
+        let exact = directional_convolve(&ones, &kernel, 1, Vector3::new(zero, one, zero), step);
+        let trig = directional_convolve(
+            &ones,
+            &kernel,
+            1,
+            Vector3::new(half_pi.cos(), half_pi.sin(), zero),
+            step,
+        );
+
+        assert_relative_eq!(exact.get(0, 4, 4).unwrap(), cast(3.0), epsilon = cast(1e-5));
+        assert_relative_eq!(trig.get(0, 4, 4).unwrap(), cast(3.0), epsilon = cast(1e-5));
+        assert_relative_eq!(
+            trig.sum(),
+            exact.sum(),
+            max_relative = T::EPSILON * cast(128.0)
+        );
+        assert_relative_eq!(exact.sum(), cast(2025.0), epsilon = cast(1e-3));
+    }
+
+    #[test]
+    fn directional_convolve_quarter_turn_matches_exact_axis_f32() {
+        directional_convolve_matches_exact_axis_at_quarter_turn::<f32>();
+    }
+
+    #[test]
+    fn directional_convolve_quarter_turn_matches_exact_axis_f64() {
+        directional_convolve_matches_exact_axis_at_quarter_turn::<f64>();
+    }
+
+    #[test]
+    fn oriented_forward_scatter_is_equivariant_at_quarter_turns() {
+        let (fp, centre) =
+            forward_peaked_kernel(length_cm(0.1), length_cm(1.0), length_cm(0.2), 3, 3);
+        let lat = symmetric_deposition_kernel(length_cm(0.3), length_cm(0.2), 2);
+        let ones = Volume::from_shape_fn(grid(), |_| 1.0);
+        let step = length_mm(2.0);
+        let base =
+            oriented_forward_scatter(&ones, Vector3::new(1.0, 0.0, 0.0), &fp, centre, &lat, step);
+        let pi = std::f64::consts::PI;
+
+        for (turn, angle) in [(1usize, pi * 0.5), (2, pi), (3, pi * 1.5)] {
+            let dir = Vector3::new(angle.cos(), angle.sin(), 0.0);
+            let rot = oriented_forward_scatter(&ones, dir, &fp, centre, &lat, step);
+            assert_relative_eq!(rot.sum(), base.sum(), max_relative = 1e-12);
+            for i in 0..9 {
+                for j in 0..9 {
+                    let (bi, bj) = match turn {
+                        1 => (j, 8 - i),
+                        2 => (8 - i, 8 - j),
+                        _ => (8 - j, i),
+                    };
+                    for k in 0..9 {
+                        assert_relative_eq!(
+                            rot.get(i, j, k).unwrap(),
+                            base.get(bi, bj, k).unwrap(),
+                            epsilon = 1e-12
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
