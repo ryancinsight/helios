@@ -16,6 +16,6 @@ mod ct_calibration;
 pub use compton::{
     compton_energy_transfer_cross_section, compton_mass_attenuation, compton_mass_energy_transfer,
     compton_mean_energy_transfer_fraction, electrons_per_gram, klein_nishina_cross_section,
-    klein_nishina_differential, thomson_cross_section,
+    klein_nishina_differential, thomson_cross_section, ElectronsPerMass,
 };
 pub use ct_calibration::{mass_density_from_hu, relative_electron_density_from_hu};
