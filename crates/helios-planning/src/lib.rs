@@ -17,6 +17,7 @@
 
 #[cfg(feature = "autodiff")]
 mod autodiff;
+mod lipschitz;
 mod optimize;
 
 #[cfg(feature = "autodiff")]

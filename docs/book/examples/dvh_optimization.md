@@ -30,10 +30,10 @@ use helios_planning::{objective_value, optimize_beam_weights, DoseInfluence};
 let influence = DoseInfluence::from_rows(6, 3, matrix)?;
 let prescription = vec![2.0, 2.0, 2.0, 2.0, 0.0, 0.0]; // Gy
 
-let weights = optimize_beam_weights(&influence, &prescription, 2000, 0.1);
+let weights = optimize_beam_weights(&influence, &prescription, 2000, 0.1)?;
 // → Beam 1: 1.32, Beam 2: 0.87, Beam 3: 1.44
 
-let final_obj = objective_value(&influence, &weights, &prescription);
+let final_obj = objective_value(&influence, &weights, &prescription)?;
 ```
 
 ## Physics Background

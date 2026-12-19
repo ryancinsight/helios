@@ -125,33 +125,49 @@ impl<T: Scalar> Volume<T> {
 
     /// Trilinear sample at continuous voxel-index coordinates.
     ///
-    /// Returns `None` if the point is non-finite or lies outside the node range
-    /// `[0, nx−1] × [0, ny−1] × [0, nz−1]`. Integer coordinates return the exact
-    /// node value; a linear/affine field is reproduced exactly (the analytical
+    /// Returns `None` if the point is non-finite or lies more than
+    /// `64 · ε · max(1, n_axis − 1)` index units outside the node range
+    /// `[0, nx−1] × [0, ny−1] × [0, nz−1]`. Coordinates within that boundary
+    /// tolerance are clamped onto the boundary node so near-axis floating-point
+    /// rounding (e.g. `cos(π/2) ≈ 6.1e-17`) does not drop face samples, even on
+    /// large grids (`dims ≥ 129`). Integer coordinates return the exact node
+    /// value; a linear/affine field is reproduced exactly (the analytical
     /// oracle used in the tests).
     #[must_use]
     pub fn sample_trilinear(&self, index: Point3<T>) -> Option<T> {
+        const BOUNDARY_TOL_ULPS: f64 = 64.0;
         let [nx, ny, nz] = self.grid.dims();
         let coords = [index.x, index.y, index.z];
         let extents = [nx, ny, nz];
+        let zero = <T as NumericElement>::ZERO;
+        let one = <T as NumericElement>::ONE;
+        let base_tol = T::from_f64(BOUNDARY_TOL_ULPS) * T::EPSILON;
 
         let mut lo = [0usize; 3];
         let mut hi = [0usize; 3];
-        let mut frac = [<T as NumericElement>::ZERO; 3];
+        let mut frac = [zero; 3];
         for axis in 0..3 {
             let c = coords[axis];
             if !c.is_finite() {
                 return None;
             }
             let max_node = T::from_f64((extents[axis] - 1) as f64);
-            if c < <T as NumericElement>::ZERO || c > max_node {
+            let tol = base_tol * if max_node > one { max_node } else { one };
+            if c < -tol || c > max_node + tol {
                 return None;
             }
-            let floor = c.floor();
+            let clamped = if c < zero {
+                zero
+            } else if c > max_node {
+                max_node
+            } else {
+                c
+            };
+            let floor = clamped.floor();
             let i0 = floor.to_f64() as usize;
             lo[axis] = i0;
             hi[axis] = (i0 + 1).min(extents[axis] - 1);
-            frac[axis] = c - floor;
+            frac[axis] = clamped - floor;
         }
 
         let v = |i: usize, j: usize, k: usize| self.as_slice()[self.flat_index(i, j, k)];

@@ -28,8 +28,9 @@ use aequitas::systems::si::{quantities::Angle, units::Radian};
 /// Returns a vector aligned with `frame.leaf_fluence`: entry `l` is the delivered
 /// leaf fluence attenuated by the beamlet's optical depth,
 /// `leaf_fluence[l] · exp(−τ_l)`. `geometry`/`leaf_width`/`step` are as in
-/// [`accumulate_delivered_dose`](crate::accumulate_delivered_dose). A leaf whose
-/// beamlet misses the volume reads its full (unattenuated) fluence.
+/// [`accumulate_delivered_dose`](crate::accumulate_delivered_dose).
+/// `frame.couch` is relative to `mu.grid().origin().z`. A leaf whose beamlet
+/// misses the volume reads its full (unattenuated) fluence.
 ///
 /// # Errors
 ///

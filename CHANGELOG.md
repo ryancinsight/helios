@@ -9,6 +9,12 @@ under a Breaking subsection.
 
 ### Breaking
 
+- [major] `DoseInfluence::apply`, `DoseInfluence::transpose_apply`,
+  `objective_value`, and `optimize_beam_weights` now return
+  `Result<_, HeliosError>`, rejecting length mismatches, non-finite matrix or
+  slice entries, `voxels · beamlets` overflow, non-finite or non-positive
+  `step`, non-finite `‖AᵀA‖₂` estimates, and steps `≥ 2 / ‖AᵀA‖₂` (#273,
+  #283). The Python binding maps all failures to `ValueError`.
 - [major] Use Horae 0.7 for helical delivery and align public Aequitas 0.11,
   Eunomia 0.13, Leto 0.53 and Coeus 0.16 types. Callers passing quantities
   or tensors must use the same provider versions. RITK Registration 0.59
@@ -18,6 +24,21 @@ under a Breaking subsection.
 
 - [patch] Take `asclepius` and `asclepius-coeus` 0.6.0 from crates.io in
   place of the Git revision, now that both are published.
+
+### Fixed
+
+- [patch] Interpret `DeliveryFrame::couch` relative to `grid.origin().z`
+  (`z = grid.origin().z + couch_mm`) in helical beam geometry so volumes with
+  non-zero `z` origins produce the same dose, sinogram, and portal readings as
+  origin-zero volumes (#275). Parity at `origin.z == 0` is exact.
+- [patch] Accept and clamp continuous index coordinates within `64 · ε` of the
+  node box in `Volume::sample_trilinear` so near-axis floating-point rounding
+  (e.g. `cos(π/2) ≈ 6.1e-17`) no longer drops face taps in
+  `directional_convolve` and `accumulate_delivered_dose_anisotropic` (#276).
+- [patch] Form the projected-gradient residual `A x − d` in place inside the
+  `dose` buffer and reuse the three work buffers for power-iteration Lipschitz
+  estimation, cutting voxel-space scratch memory in `optimize_beam_weights` in
+  half (3 work allocations instead of 4) (#283).
 
 ## [helios-solver 0.2.1]
 
