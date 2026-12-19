@@ -86,10 +86,13 @@ fn main() {
     let n_iterations = 2000;
     let step = 0.1_f64;
 
-    let weights = optimize_beam_weights(&influence, &prescription, n_iterations, step);
+    let weights = optimize_beam_weights(&influence, &prescription, n_iterations, step)
+        .expect("valid prescription and convergent step");
 
-    let init_obj = objective_value(&influence, &vec![0.0; n_beamlets], &prescription);
-    let final_obj = objective_value(&influence, &weights, &prescription);
+    let init_obj = objective_value(&influence, &vec![0.0; n_beamlets], &prescription)
+        .expect("valid initial weights and prescription");
+    let final_obj = objective_value(&influence, &weights, &prescription)
+        .expect("valid optimized weights and prescription");
 
     println!("Optimizer: projected gradient descent");
     println!("  iterations    : {n_iterations}");
@@ -109,7 +112,7 @@ fn main() {
     println!();
 
     // ── Dose distribution ────────────────────────────────────────────────────
-    let dose = influence.apply(&weights);
+    let dose = influence.apply(&weights).expect("valid optimized weights");
 
     println!("Resulting dose distribution:");
     println!("  {:12} {:>10} {:>10}", "Voxel", "Rx [Gy]", "Dose [Gy]");

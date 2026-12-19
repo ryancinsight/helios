@@ -1,6 +1,8 @@
-//! Allocation contract of `optimize_beam_weights`: the four work vectors are
-//! allocated once, so the heap-allocation count does not grow with the
-//! iteration count.
+//! Allocation contract of `optimize_beam_weights`: the three work vectors
+//! (`x`, `dose`, `grad`) are allocated once and reused across both power
+//! iteration and gradient descent (the residual is formed in place inside
+//! `dose`), so the heap-allocation count does not grow with the iteration
+//! count.
 //!
 //! A counting global allocator forwards to `System` and counts `alloc` calls
 //! made on the measuring thread while a window is open. `realloc` and
@@ -52,14 +54,15 @@ fn allocations_during(
 ) -> usize {
     ALLOCATIONS.store(0, Ordering::Relaxed);
     COUNTING.with(|c| c.set(true));
-    let weights = optimize_beam_weights(influence, prescription, iterations, 1.0e-3);
+    let weights = optimize_beam_weights(influence, prescription, iterations, 1.0e-3)
+        .expect("valid inputs and convergent step");
     COUNTING.with(|c| c.set(false));
     std::hint::black_box(weights);
     ALLOCATIONS.load(Ordering::Relaxed)
 }
 
 #[test]
-fn optimizer_allocates_four_work_vectors_whatever_the_iteration_count() {
+fn optimizer_allocates_three_work_vectors_whatever_the_iteration_count() {
     let (voxels, beamlets) = (32, 8);
     let rows: Vec<f64> = (0..voxels * beamlets)
         .map(|i| f64::from(u32::try_from(i % 13).expect("invariant: i % 13 < 13")) * 0.05)
@@ -68,11 +71,11 @@ fn optimizer_allocates_four_work_vectors_whatever_the_iteration_count() {
         .expect("invariant: rows.len() == voxels * beamlets");
     let prescription = vec![1.0; voxels];
 
-    // x, dose, residual, gradient: allocated once before the loop. The base
-    // implementation allocated three more per iteration (4 / 31 / 3001).
+    // x, dose (reused in place for the residual), grad: allocated once before
+    // power iteration and the GD loop.
     let counts: Vec<usize> = [1, 10, 1000]
         .iter()
         .map(|&n| allocations_during(&influence, &prescription, n))
         .collect();
-    assert_eq!(counts, vec![4, 4, 4]);
+    assert_eq!(counts, vec![3, 3, 3]);
 }

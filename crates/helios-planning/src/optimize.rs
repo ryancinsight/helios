@@ -1,5 +1,6 @@
 //! Projected-gradient beam-weight optimization.
 
+use crate::lipschitz::estimate_lipschitz;
 use helios_math::{NumericElement, Scalar};
 use helios_quantities::HeliosError;
 use mnemosyne_arena::{AlignedVec, ScratchElement};
@@ -30,19 +31,54 @@ pub struct DoseInfluence<T: Scalar + ScratchElement> {
     data: AlignedVec<T>,
 }
 
+fn validate_slice<T: Scalar>(
+    values: &[T],
+    expected_len: usize,
+    len_field: &'static str,
+    len_reason: &'static str,
+    value_field: &'static str,
+) -> Result<(), HeliosError> {
+    if values.len() != expected_len {
+        return Err(HeliosError::InvalidDomainValue {
+            field: len_field,
+            value: values.len() as f64,
+            reason: len_reason,
+        });
+    }
+    for &v in values {
+        if !v.is_finite() {
+            return Err(HeliosError::InvalidDomainValue {
+                field: value_field,
+                value: v.to_f64(),
+                reason: "entries must be finite",
+            });
+        }
+    }
+    Ok(())
+}
+
 impl<T: Scalar + ScratchElement> DoseInfluence<T> {
     /// Construct from a row-major `voxels × beamlets` matrix.
     ///
     /// # Errors
-    /// Returns [`HeliosError::InvalidDomainValue`] if `data.len() != voxels·beamlets`.
+    /// Returns [`HeliosError::InvalidDomainValue`] if `voxels · beamlets`
+    /// overflows `usize`, `data.len() != voxels · beamlets`, or any entry is
+    /// non-finite.
     pub fn from_rows(voxels: usize, beamlets: usize, data: Vec<T>) -> Result<Self, HeliosError> {
-        if data.len() != voxels * beamlets {
-            return Err(HeliosError::InvalidDomainValue {
+        let expected = voxels
+            .checked_mul(beamlets)
+            .ok_or(HeliosError::InvalidDomainValue {
                 field: "DoseInfluence::len",
-                value: data.len() as f64,
-                reason: "matrix length must equal voxels·beamlets",
-            });
-        }
+                value: voxels as f64,
+                reason: "voxels·beamlets overflows usize",
+            })?;
+        validate_slice(
+            &data,
+            expected,
+            "DoseInfluence::len",
+            "matrix length must equal voxels·beamlets",
+            "DoseInfluence::data",
+        )?;
         Ok(Self {
             voxels,
             beamlets,
@@ -72,11 +108,21 @@ impl<T: Scalar + ScratchElement> DoseInfluence<T> {
     }
 
     /// Dose `A · x` from beamlet weights `x` (length `beamlets`).
-    #[must_use]
-    pub fn apply(&self, x: &[T]) -> Vec<T> {
+    ///
+    /// # Errors
+    /// Returns [`HeliosError::InvalidDomainValue`] if `x.len() != beamlets` or
+    /// any entry of `x` is non-finite.
+    pub fn apply(&self, x: &[T]) -> Result<Vec<T>, HeliosError> {
+        validate_slice(
+            x,
+            self.beamlets,
+            "DoseInfluence::apply::x",
+            "weight count must equal the beamlet count",
+            "DoseInfluence::apply::x",
+        )?;
         let mut out = vec![<T as NumericElement>::ZERO; self.voxels];
         self.apply_into(x, &mut out);
-        out
+        Ok(out)
     }
 
     /// Writes `A · x` into `out` (length `voxels`), reusing the caller's buffer.
@@ -84,7 +130,9 @@ impl<T: Scalar + ScratchElement> DoseInfluence<T> {
     /// The row-wise dot product is the innermost loop of the optimizer, so it is
     /// kept separate from [`apply`](Self::apply) to let the iteration reuse one
     /// dose buffer instead of allocating a fresh vector per step.
-    fn apply_into(&self, x: &[T], out: &mut [T]) {
+    pub(crate) fn apply_into(&self, x: &[T], out: &mut [T]) {
+        debug_assert_eq!(x.len(), self.beamlets);
+        debug_assert_eq!(out.len(), self.voxels);
         let zero = <T as NumericElement>::ZERO;
         for (i, o) in out.iter_mut().enumerate() {
             let row = self.row_slice(i);
@@ -93,11 +141,21 @@ impl<T: Scalar + ScratchElement> DoseInfluence<T> {
     }
 
     /// `Aᵀ · r` from a voxel-space residual `r` (length `voxels`).
-    #[must_use]
-    pub fn transpose_apply(&self, r: &[T]) -> Vec<T> {
+    ///
+    /// # Errors
+    /// Returns [`HeliosError::InvalidDomainValue`] if `r.len() != voxels` or
+    /// any entry of `r` is non-finite.
+    pub fn transpose_apply(&self, r: &[T]) -> Result<Vec<T>, HeliosError> {
+        validate_slice(
+            r,
+            self.voxels,
+            "DoseInfluence::transpose_apply::r",
+            "residual length must equal the voxel count",
+            "DoseInfluence::transpose_apply::r",
+        )?;
         let mut out = vec![<T as NumericElement>::ZERO; self.beamlets];
         self.transpose_apply_into(r, &mut out);
-        out
+        Ok(out)
     }
 
     /// Writes `Aᵀ · r` into `out` (length `beamlets`), reusing the caller's
@@ -105,7 +163,9 @@ impl<T: Scalar + ScratchElement> DoseInfluence<T> {
     ///
     /// Like [`apply_into`](Self::apply_into), this exists so the optimizer can
     /// keep one gradient buffer across all iterations.
-    fn transpose_apply_into(&self, r: &[T], out: &mut [T]) {
+    pub(crate) fn transpose_apply_into(&self, r: &[T], out: &mut [T]) {
+        debug_assert_eq!(r.len(), self.voxels);
+        debug_assert_eq!(out.len(), self.beamlets);
         out.fill(<T as NumericElement>::ZERO);
         for (i, &ri) in r.iter().enumerate() {
             let row = self.row_slice(i);
@@ -117,53 +177,106 @@ impl<T: Scalar + ScratchElement> DoseInfluence<T> {
 }
 
 /// Quadratic objective `½‖A x − d‖²`.
-#[must_use]
+///
+/// # Errors
+/// Returns [`HeliosError::InvalidDomainValue`] if `x.len() != beamlets`,
+/// `prescription.len() != voxels`, or any entry is non-finite.
 pub fn objective_value<T: Scalar + ScratchElement>(
     influence: &DoseInfluence<T>,
     x: &[T],
     prescription: &[T],
-) -> T {
+) -> Result<T, HeliosError> {
+    let (voxels, beamlets) = influence.dims();
+    validate_slice(
+        x,
+        beamlets,
+        "objective_value::x",
+        "weight count must equal the beamlet count",
+        "objective_value::x",
+    )?;
+    validate_slice(
+        prescription,
+        voxels,
+        "objective_value::prescription",
+        "prescription length must equal the voxel count",
+        "objective_value::prescription",
+    )?;
     let zero = <T as NumericElement>::ZERO;
-    let dose = influence.apply(x);
+    let dose = influence.apply(x)?;
     let sum_sq = dose.iter().zip(prescription).fold(zero, |acc, (&di, &pi)| {
         let e = di - pi;
         acc + e * e
     });
-    sum_sq * T::from_f64(0.5)
+    Ok(sum_sq * T::from_f64(0.5))
 }
 
 /// Minimize `½‖A x − d‖²` over `x ≥ 0` by projected gradient descent.
 ///
 /// Iterates `x ← max(0, x − step·Aᵀ(A x − d))` from `x = 0`. For convergence the
-/// `step` must satisfy `step < 2/‖AᵀA‖`. Returns the optimized non-negative
-/// beamlet weights (length `beamlets`).
+/// `step` must be finite, strictly positive, and satisfy `step < 2/‖AᵀA‖₂`
+/// (checked against a power-iteration estimate of `‖AᵀA‖₂`). Returns the
+/// optimized non-negative beamlet weights (length `beamlets`).
 ///
-/// The three voxel-/beamlet-space work vectors are allocated once and reused
-/// across the iteration, so the loop body itself performs no allocation.
-#[must_use]
+/// The three work vectors (`x`, `dose`, `grad`) are allocated once and reused
+/// across both power iteration and gradient descent; the residual `A x − d` is
+/// formed in place inside `dose`, so the loop body itself performs no
+/// allocation.
+///
+/// # Errors
+/// Returns [`HeliosError::InvalidDomainValue`] if `prescription.len() != voxels`,
+/// any prescription entry is non-finite, `step` is non-finite or `<= 0`, the
+/// estimated Lipschitz constant `‖AᵀA‖₂` is non-finite, or
+/// `step ≥ 2/‖AᵀA‖₂` when `‖AᵀA‖₂ > 0`.
 pub fn optimize_beam_weights<T: Scalar + ScratchElement>(
     influence: &DoseInfluence<T>,
     prescription: &[T],
     iterations: usize,
     step: T,
-) -> Vec<T> {
+) -> Result<Vec<T>, HeliosError> {
     let zero = <T as NumericElement>::ZERO;
+    let two = T::from_f64(2.0);
     let (voxels, beamlets) = influence.dims();
+    validate_slice(
+        prescription,
+        voxels,
+        "optimize_beam_weights::prescription",
+        "prescription length must equal the voxel count",
+        "optimize_beam_weights::prescription",
+    )?;
+    if !step.is_finite() || step <= zero {
+        return Err(HeliosError::InvalidDomainValue {
+            field: "optimize_beam_weights::step",
+            value: step.to_f64(),
+            reason: "step must be finite and strictly positive",
+        });
+    }
+
     let mut x = vec![zero; beamlets];
     let mut dose = vec![zero; voxels];
-    let mut residual = vec![zero; voxels];
     let mut grad = vec![zero; beamlets];
+    let lipschitz = estimate_lipschitz(influence, &mut x, &mut dose, &mut grad)?;
+    if lipschitz > zero && step * lipschitz >= two {
+        return Err(HeliosError::InvalidDomainValue {
+            field: "optimize_beam_weights::step",
+            value: step.to_f64(),
+            reason: "step must satisfy step < 2/||AᵀA||₂ for convergence",
+        });
+    }
+    x.fill(zero);
+
     for _ in 0..iterations {
         influence.apply_into(&x, &mut dose);
-        for (r, (&di, &pi)) in residual.iter_mut().zip(dose.iter().zip(prescription)) {
-            *r = di - pi;
+        for (di, &pi) in dose.iter_mut().zip(prescription) {
+            *di -= pi;
         }
-        influence.transpose_apply_into(&residual, &mut grad);
+        influence.transpose_apply_into(&dose, &mut grad);
         for (xj, &gj) in x.iter_mut().zip(&grad) {
-            *xj = (*xj - step * gj).max_scalar(zero);
+            let next = *xj - step * gj;
+            // Preserve NaN rather than laundering it to zero (`NaN < 0` is false).
+            *xj = if next < zero { zero } else { next };
         }
     }
-    x
+    Ok(x)
 }
 
 #[cfg(test)]
@@ -197,9 +310,9 @@ mod tests {
     fn apply_and_transpose_are_consistent() {
         // A = [[1,2],[0,1],[3,0]] (3 voxels, 2 beamlets).
         let a = DoseInfluence::from_rows(3, 2, vec![1.0, 2.0, 0.0, 1.0, 3.0, 0.0]).unwrap();
-        assert_eq!(a.apply(&[1.0, 1.0]), vec![3.0, 1.0, 3.0]);
+        assert_eq!(a.apply(&[1.0, 1.0]).unwrap(), vec![3.0, 1.0, 3.0]);
         // Aᵀ·[1,1,1] = column sums = [1+0+3, 2+1+0] = [4, 3].
-        assert_eq!(a.transpose_apply(&[1.0, 1.0, 1.0]), vec![4.0, 3.0]);
+        assert_eq!(a.transpose_apply(&[1.0, 1.0, 1.0]).unwrap(), vec![4.0, 3.0]);
     }
 
     /// The aligned backing store must not disturb the row stride.
@@ -221,13 +334,13 @@ mod tests {
         let expected: Vec<f64> = (0..voxels)
             .map(|i| (0..beamlets).map(|j| data[i * beamlets + j] * x[j]).sum())
             .collect();
-        assert_eq!(a.apply(&x), expected);
+        assert_eq!(a.apply(&x).unwrap(), expected);
 
         let r: Vec<f64> = (0..voxels).map(|i| i as f64 * 0.5 - 1.0).collect();
         let expected_transpose: Vec<f64> = (0..beamlets)
             .map(|j| (0..voxels).map(|i| data[i * beamlets + j] * r[i]).sum())
             .collect();
-        assert_eq!(a.transpose_apply(&r), expected_transpose);
+        assert_eq!(a.transpose_apply(&r).unwrap(), expected_transpose);
     }
 
     /// The buffer-reusing iteration reproduces the allocating transcription of
@@ -245,19 +358,19 @@ mod tests {
 
         let mut expected = vec![0.0; beamlets];
         for _ in 0..50 {
-            let dose = a.apply(&expected);
+            let dose = a.apply(&expected).unwrap();
             let residual: Vec<f64> = dose
                 .iter()
                 .zip(&prescription)
                 .map(|(&d, &p)| d - p)
                 .collect();
-            let grad = a.transpose_apply(&residual);
+            let grad = a.transpose_apply(&residual).unwrap();
             for (xj, &gj) in expected.iter_mut().zip(&grad) {
                 *xj = (*xj - step * gj).max_scalar(0.0);
             }
         }
 
-        let got = optimize_beam_weights(&a, &prescription, 50, step);
+        let got = optimize_beam_weights(&a, &prescription, 50, step).unwrap();
         let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
         assert_eq!(bits(&got), bits(&expected));
         assert!(expected.iter().any(|&x| x > 0.0));
@@ -268,7 +381,7 @@ mod tests {
         // min ½‖x − d‖² s.t. x≥0, d≥0 → x = d.
         let a = identity(3);
         let d = [1.0, 2.0, 3.0];
-        let x = optimize_beam_weights(&a, &d, 500, 0.5);
+        let x = optimize_beam_weights(&a, &d, 500, 0.5).unwrap();
         for (xi, di) in x.iter().zip(&d) {
             assert_relative_eq!(xi, di, epsilon = 1e-6);
         }
@@ -278,7 +391,7 @@ mod tests {
     fn negative_target_is_clamped_to_zero() {
         // A=I, prescription −1 for a voxel → unconstrained min is −1, projected to 0.
         let a = identity(2);
-        let x = optimize_beam_weights(&a, &[-1.0, 2.0], 500, 0.5);
+        let x = optimize_beam_weights(&a, &[-1.0, 2.0], 500, 0.5).unwrap();
         assert_relative_eq!(x[0], 0.0, epsilon = 1e-9);
         assert_relative_eq!(x[1], 2.0, epsilon = 1e-6);
     }
@@ -289,10 +402,10 @@ mod tests {
         let a = DoseInfluence::from_rows(3, 2, vec![1.0, 1.0, 1.0, -1.0, 2.0, 0.0]).unwrap();
         let d = [2.0, 0.0, 2.0];
         let mut x = vec![0.0; 2];
-        let mut prev = objective_value(&a, &x, &d);
+        let mut prev = objective_value(&a, &x, &d).unwrap();
         for _ in 0..50 {
-            x = optimize_beam_weights(&a, &d, 1, 0.1);
-            let cur = objective_value(&a, &x, &d);
+            x = optimize_beam_weights(&a, &d, 1, 0.1).unwrap();
+            let cur = objective_value(&a, &x, &d).unwrap();
             assert!(cur <= prev + 1e-12, "objective rose: {prev} → {cur}");
             prev = cur;
         }
@@ -303,7 +416,7 @@ mod tests {
         // A = diag(2, 4); min ½‖A x − d‖² → x = d/diag (all positive).
         let a = DoseInfluence::from_rows(2, 2, vec![2.0, 0.0, 0.0, 4.0]).unwrap();
         let d = [6.0, 8.0];
-        let x = optimize_beam_weights(&a, &d, 2000, 0.05);
+        let x = optimize_beam_weights(&a, &d, 2000, 0.05).unwrap();
         assert_relative_eq!(x[0], 3.0, epsilon = 1e-4); // 6/2
         assert_relative_eq!(x[1], 2.0, epsilon = 1e-4); // 8/4
     }
@@ -334,7 +447,8 @@ mod tests {
             DoseInfluence::from_rows(2, 2, rows).expect("2x2 influence matrix is well formed");
 
         let prescription = [T::from_f64(1.5), T::from_f64(0.5)];
-        let weights = optimize_beam_weights(&influence, &prescription, 300, T::from_f64(0.5));
+        let weights =
+            optimize_beam_weights(&influence, &prescription, 300, T::from_f64(0.5)).unwrap();
 
         let tolerance = T::from_f64(CONVERGENCE_TOLERANCE);
         for (got, want) in weights.iter().zip(&prescription) {

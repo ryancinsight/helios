@@ -420,7 +420,7 @@ mod tests {
         };
         let (value, _) = eud_objective_gradient_autodiff(&inf, &x, &penalty)
             .expect("planning fixture round-trips");
-        let analytic = geud_ref(&inf.apply(&x), a);
+        let analytic = geud_ref(&inf.apply(&x).expect("valid weights"), a);
         assert_relative_eq!(value.sqrt(), analytic, max_relative = 1e-10);
     }
 
@@ -432,7 +432,7 @@ mod tests {
         let inf = positive_influence();
         let x = [0.8, 0.6];
         let a = 3.0;
-        let geud = geud_ref(&inf.apply(&x), a);
+        let geud = geud_ref(&inf.apply(&x).expect("valid weights"), a);
         let penalty = EudPenalty {
             a: dimensionless(a),
             reference: dose(0.5 * geud), // strictly below gEUD ⇒ hinge active
@@ -462,7 +462,7 @@ mod tests {
         let inf = positive_influence();
         let x = [0.8, 0.6];
         let a = 3.0;
-        let geud = geud_ref(&inf.apply(&x), a);
+        let geud = geud_ref(&inf.apply(&x).expect("valid weights"), a);
         let penalty = EudPenalty {
             a: dimensionless(a),
             reference: dose(geud * 2.0), // well above ⇒ no violation
@@ -517,9 +517,9 @@ mod tests {
         let d = [1.0, 0.5, 2.0];
 
         // Exact: Aᵀ(A·x − d).
-        let ax = inf.apply(&x);
+        let ax = inf.apply(&x).expect("valid weights");
         let residual: Vec<f64> = ax.iter().zip(&d).map(|(&a, &b)| a - b).collect();
-        let exact = inf.transpose_apply(&residual);
+        let exact = inf.transpose_apply(&residual).expect("valid residual");
 
         let auto = objective_gradient_autodiff(&inf, &x, &d).expect("gradient");
         assert_eq!(auto.len(), exact.len());
@@ -557,7 +557,7 @@ mod tests {
             weight_under: 2.0,
             weight_over: 3.0,
         };
-        let ax = inf.apply(&x);
+        let ax = inf.apply(&x).expect("valid weights");
         let floor_values: Vec<f64> = floor.iter().map(|value| *value.as_base()).collect();
         let ceiling_values: Vec<f64> = ceiling.iter().map(|value| *value.as_base()).collect();
         let under: Vec<f64> = ax
@@ -570,8 +570,8 @@ mod tests {
             .zip(&ceiling_values)
             .map(|(&d, &c)| (d - c).max(0.0))
             .collect();
-        let gu = inf.transpose_apply(&under);
-        let go = inf.transpose_apply(&over);
+        let gu = inf.transpose_apply(&under).expect("valid residual");
+        let go = inf.transpose_apply(&over).expect("valid residual");
         let hand: Vec<f64> = gu
             .iter()
             .zip(&go)
@@ -623,7 +623,7 @@ mod tests {
             weight_over: 10.0,
         };
         let x = optimize_beam_weights_dvh(&inf, &penalty, 500, 0.05).expect("optimize");
-        let dose = inf.apply(&x);
+        let dose = inf.apply(&x).expect("valid weights");
         assert!(x.iter().all(|&w| w >= 0.0), "weights must be non-negative");
         assert!(dose[0] > 0.95, "target dose {} below floor", dose[0]);
         assert!(dose[1] < 0.35, "OAR dose {} above ceiling", dose[1]);
