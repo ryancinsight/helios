@@ -9,6 +9,25 @@ under a Breaking subsection.
 
 ### Breaking
 
+- [major] `deposit_ray_terma` and `deposit_ray_terma_diverging` now return
+  `Result<EnergyPerArea<T>, TransportError<T>>` instead of
+  `Result<AbsorbedDose<T>, TransportError<T>>`, honestly labeling the
+  conserved areal-energy loss `w · (1 − e^{−τ})` (J/m²) until an explicit
+  `μ_en/ρ` or mass-thickness calibration converts it to absorbed dose (#260).
+- [major] `helios-physics` cross-sections (`thomson_cross_section`,
+  `klein_nishina_cross_section`, `klein_nishina_differential`,
+  `compton_energy_transfer_cross_section`) now return `Area<T>`,
+  `electrons_per_gram` returns `ElectronsPerMass<T>` (accepted by
+  `compton_mass_attenuation` and `compton_mass_energy_transfer`), and
+  `mass_density_from_hu` takes and returns `MassDensity<T>` (#261). Python
+  binding signatures are unchanged.
+- [major] `helios-quantities::constants` now re-exports or derives universal
+  constants from `aequitas::systems::si::constants` (CODATA 2022) and derives
+  `MM_PER_CM`, `CM_PER_M`, `MM_PER_M`, and `MEV_TO_JOULE` from Aequitas
+  `LinearUnit::SCALE`. The legacy raw CODATA 2018 `f64` names (`*_M_PER_S`,
+  `*_C`, `*_PER_MOL`, `*_F_PER_M`, `*_KG`, `*_MEV`, `*_M`,
+  `WATER_DENSITY_G_PER_CM3`, `WATER_MEAN_EXCITATION_ENERGY_EV`) are replaced by
+  typed Aequitas quantities (#261, Refs `ryancinsight/aequitas#249`).
 - [major] `DoseInfluence::apply`, `DoseInfluence::transpose_apply`,
   `objective_value`, and `optimize_beam_weights` now return
   `Result<_, HeliosError>`, rejecting length mismatches, non-finite matrix or

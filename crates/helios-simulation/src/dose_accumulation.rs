@@ -27,7 +27,7 @@
 
 use crate::delivery::DeliveryFrame;
 use aequitas::systems::si::{
-    quantities::{AbsorbedDose, Angle, Length},
+    quantities::{Angle, EnergyPerArea, Length},
     units::{Millimeter, Radian},
 };
 use eunomia::UnitScalar;
@@ -143,7 +143,7 @@ fn deposit_frame_terma<T: GeometryScalar + UnitScalar>(
             let Some(beamlet) = beamlet else {
                 return Ok(());
             };
-            let _deposited: AbsorbedDose<T> = match beamlet.falloff {
+            let _deposited: EnergyPerArea<T> = match beamlet.falloff {
                 Some((focal, sad)) => {
                     deposit_ray_terma_diverging(dose, mu, &beamlet.ray, weight, step_mm, focal, sad)
                 }

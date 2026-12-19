@@ -8,7 +8,7 @@
 
 use crate::attenuation_map::voxel_attenuation;
 use crate::projector::{ray_grid_interval, sample_volume_along_ray, RayMarchPlan};
-use aequitas::systems::si::quantities::AbsorbedDose;
+use aequitas::systems::si::quantities::EnergyPerArea;
 use eunomia::UnitScalar;
 use helios_domain::Volume;
 use helios_math::{GeometryScalar, NumericElement, Point3, Ray};
@@ -38,26 +38,29 @@ fn nearest<T: GeometryScalar>(coord: T, n: usize) -> usize {
     }
 }
 
-/// Deposit primary-beam energy along `ray` into `dose`, returning the total
-/// energy removed from the primary beam.
+/// Deposit primary-beam areal energy along `ray` into `dose`, returning the
+/// total areal energy removed from the primary beam.
 ///
 /// # Model
 /// The primary energy fluence attenuates as `Ψ(s) = weight · e^{−τ(s)}`. The
-/// energy lost in a path segment `[s_i, s_{i+1}]` is
+/// areal energy lost in a path segment `[s_i, s_{i+1}]` is
 /// `weight · (e^{−τ_i} − e^{−τ_{i+1}})`; it is scattered into the voxel nearest
 /// the segment midpoint. Because the per-segment losses telescope, the returned
 /// total is **exactly** `weight · (1 − e^{−τ_total})` — independent of `step_mm`
 /// — and equals the sum of the deposited voxel values (energy conservation).
-/// This is the terma along the ray; lateral scatter is a later increment.
+/// This is the attenuated areal-energy loss along the ray; converting to
+/// absorbed dose (Gy) requires an explicit `μ_en/ρ` or `1/(ρ·Δl)` factor, and
+/// lateral scatter is a later increment.
 ///
 /// # Units
 /// `dose` and `mu` must share the same grid. `mu` is in cm⁻¹ and the grid / `ray`
 /// in mm, so segment lengths are converted mm→cm (matching the projector). A ray
 /// that misses the grid deposits nothing and returns zero. Deposition covers the
 /// half-line `t ≥ 0`: an origin inside the grid deposits only ahead of itself,
-/// and the voxels behind the origin are untouched. The returned total is
-/// an Aequitas [`AbsorbedDose`] quantity; the voxel field remains the established
-/// scalar `Volume` storage boundary.
+/// and the voxels behind the origin are untouched. The returned total is an
+/// Aequitas [`EnergyPerArea`] quantity (J/m² when `weight` is in J/m²); the
+/// voxel field remains the established scalar `Volume` storage boundary and
+/// inherits that areal-energy unit.
 ///
 /// # Errors
 ///
@@ -71,25 +74,25 @@ pub fn deposit_ray_terma<T: GeometryScalar + UnitScalar>(
     ray: &Ray<T>,
     weight: T,
     step_mm: T,
-) -> Result<AbsorbedDose<T>, TransportError<T>> {
+) -> Result<EnergyPerArea<T>, TransportError<T>> {
     deposit_terma_impl(dose, mu, ray, weight, step_mm, None)
 }
 
-/// Divergent-fan variant of [`deposit_ray_terma`]: the per-segment terma is
-/// additionally scaled by the inverse-square fluence falloff `(sad_mm / r)²` from
-/// the point source at `focal`, with `r` the focal-to-segment distance.
+/// Divergent-fan variant of [`deposit_ray_terma`]: the per-segment areal energy
+/// is additionally scaled by the inverse-square fluence falloff `(sad_mm / r)²`
+/// from the point source at `focal`, with `r` the focal-to-segment distance.
 ///
 /// The factor is 1 at isocentre (`r = sad_mm`), `> 1` nearer the source, and `< 1`
 /// beyond — the geometric divergence of a real fan beam. It reduces to
 /// [`deposit_ray_terma`] as `sad_mm → ∞`. The returned total is no longer the
 /// closed-form `weight·(1 − e^{−τ})` (the falloff breaks the telescoping) but still
-/// equals the summed deposited voxel dose.
+/// equals the summed deposited voxel values.
 ///
 /// # Errors
 ///
 /// Returns the same typed transport failures as [`deposit_ray_terma`]. The
-/// returned total is an Aequitas [`AbsorbedDose`] quantity; voxel storage keeps
-/// the established scalar `Volume` boundary.
+/// returned total is an Aequitas [`EnergyPerArea`] quantity; voxel storage keeps
+/// the established scalar `Volume` boundary and inherits that areal-energy unit.
 pub fn deposit_ray_terma_diverging<T: GeometryScalar + UnitScalar>(
     dose: &mut Volume<T>,
     mu: &Volume<T>,
@@ -98,7 +101,7 @@ pub fn deposit_ray_terma_diverging<T: GeometryScalar + UnitScalar>(
     step_mm: T,
     focal: Point3<T>,
     sad_mm: T,
-) -> Result<AbsorbedDose<T>, TransportError<T>> {
+) -> Result<EnergyPerArea<T>, TransportError<T>> {
     deposit_terma_impl(dose, mu, ray, weight, step_mm, Some((focal, sad_mm)))
 }
 
@@ -111,7 +114,7 @@ fn deposit_terma_impl<T: GeometryScalar + UnitScalar>(
     weight: T,
     step_mm: T,
     falloff: Option<(Point3<T>, T)>,
-) -> Result<AbsorbedDose<T>, TransportError<T>> {
+) -> Result<EnergyPerArea<T>, TransportError<T>> {
     let grid = *mu.grid();
     debug_assert_eq!(
         grid.dims(),
@@ -119,10 +122,10 @@ fn deposit_terma_impl<T: GeometryScalar + UnitScalar>(
         "dose and mu must share the same grid"
     );
     let Some((t_enter, t_exit)) = ray_grid_interval(&grid, ray) else {
-        return Ok(AbsorbedDose::from_base(T::ZERO));
+        return Ok(EnergyPerArea::from_base(T::ZERO));
     };
     let Some(plan) = RayMarchPlan::from_interval(t_enter, t_exit, step_mm) else {
-        return Ok(AbsorbedDose::from_base(T::ZERO));
+        return Ok(EnergyPerArea::from_base(T::ZERO));
     };
     let path = PathLength::new(plan.segment_length())?;
     let [nx, ny, nz] = grid.dims();
@@ -160,7 +163,7 @@ fn deposit_terma_impl<T: GeometryScalar + UnitScalar>(
         total += absorbed;
         trans_before = trans_after;
     }
-    Ok(AbsorbedDose::from_base(total))
+    Ok(EnergyPerArea::from_base(total))
 }
 
 #[cfg(test)]
@@ -1240,6 +1243,31 @@ mod tests {
         assert!(
             ratio_div > ratio_plain,
             "inverse-square should steepen entry/exit ratio: {ratio_div} !> {ratio_plain}"
+        );
+    }
+
+    #[test]
+    fn deposition_returns_energy_per_area_matching_fluence_loss() {
+        use aequitas::systems::si::units::{JoulePerSquareMeter, MillijoulePerSquareCentimeter};
+        let mu = uniform_cube(0.05);
+        let mut field = Volume::zeros(*mu.grid());
+        let fluence = EnergyPerArea::from_unit::<JoulePerSquareMeter>(2.5_f64);
+        let deposited: EnergyPerArea<f64> =
+            deposit_ray_terma(&mut field, &mu, &central_x_ray(), *fluence.as_base(), 0.25)
+                .expect("valid attenuation volume");
+        let expected_j_m2 = 2.5_f64 * (1.0 - kernel_exp(-0.05 * 1.6_f64));
+        let bound = absorbed_fraction_bound(64, 0.08, central_beam_conditioning());
+        assert_relative_eq!(
+            deposited.in_unit::<JoulePerSquareMeter>(),
+            expected_j_m2,
+            epsilon = 0.0,
+            max_relative = bound
+        );
+        assert_relative_eq!(
+            deposited.in_unit::<MillijoulePerSquareCentimeter>(),
+            expected_j_m2 * 0.1,
+            epsilon = 0.0,
+            max_relative = bound + 4.0 * f64::EPSILON
         );
     }
 }
