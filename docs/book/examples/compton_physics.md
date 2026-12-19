@@ -56,12 +56,12 @@ calculation:
 
 ```rust
 fn main() {
-    let electron_radius_m = 2.817_940_326_2e-15_f64;
+    let electron_radius_m = 2.817_940_320_5e-15_f64;
     let sigma_t = 8.0 * std::f64::consts::PI * electron_radius_m.powi(2) / 3.0;
 
     // The 1e-38 bound exceeds the 2.4e-39 first-order uncertainty from the
     // final supplied electron-radius digit and covers f64 rounding.
-    assert!((sigma_t - 6.652_458_732_1e-29).abs() < 1e-38);
+    assert!((sigma_t - 6.652_458_705_1e-29).abs() < 1e-38);
 }
 ```
 

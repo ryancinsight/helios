@@ -21,7 +21,7 @@ use aequitas::systems::si::{
 use eunomia::UnitScalar;
 use helios_math::{NumericElement, Scalar};
 use helios_quantities::constants::{
-    AVOGADRO_PER_MOL, CLASSICAL_ELECTRON_RADIUS_M, ELECTRON_REST_ENERGY_MEV,
+    AVOGADRO_CONSTANT, CLASSICAL_ELECTRON_RADIUS, ELECTRON_REST_ENERGY,
 };
 use hyperion::coefficient::MassAttenuation;
 
@@ -33,7 +33,7 @@ const CM2_PER_M2: f64 = 1.0e4;
 /// The zero-energy limit of [`klein_nishina_cross_section`].
 #[must_use]
 pub fn thomson_cross_section<T: Scalar>() -> T {
-    let r_e = T::from_f64(CLASSICAL_ELECTRON_RADIUS_M);
+    let r_e = T::from_f64(*CLASSICAL_ELECTRON_RADIUS.as_base());
     T::from_f64(8.0 / 3.0) * T::PI * r_e * r_e
 }
 
@@ -46,13 +46,14 @@ pub fn thomson_cross_section<T: Scalar>() -> T {
 /// exact `α → 0` limit use [`thomson_cross_section`].
 #[must_use]
 pub fn klein_nishina_cross_section<T: Scalar + UnitScalar>(photon_energy: Energy<T>) -> T {
-    let r_e = T::from_f64(CLASSICAL_ELECTRON_RADIUS_M);
+    let r_e = T::from_f64(*CLASSICAL_ELECTRON_RADIUS.as_base());
     let one = <T as NumericElement>::ONE;
     let two = T::from_f64(2.0);
     let three = T::from_f64(3.0);
 
     let photon_energy_mev = photon_energy.in_unit::<MegaElectronVolt>();
-    let alpha = photon_energy_mev * T::from_f64(ELECTRON_REST_ENERGY_MEV).recip();
+    let alpha =
+        photon_energy_mev * T::from_f64(ELECTRON_REST_ENERGY.in_unit::<MegaElectronVolt>()).recip();
     let one_plus_two_alpha = one + two * alpha;
     let ln_term = one_plus_two_alpha.ln();
 
@@ -69,7 +70,7 @@ pub fn klein_nishina_cross_section<T: Scalar + UnitScalar>(photon_energy: Energy
 /// (`N_A · Z/A`). Water is ≈0.5551 → ≈3.343×10²³ e⁻/g.
 #[must_use]
 pub fn electrons_per_gram<T: Scalar>(z_over_a: T) -> T {
-    T::from_f64(AVOGADRO_PER_MOL) * z_over_a
+    T::from_f64(*AVOGADRO_CONSTANT.as_base()) * z_over_a
 }
 
 /// Compton contribution to the mass attenuation coefficient (cm²/g), derived
@@ -99,10 +100,11 @@ pub fn compton_mass_attenuation<T: Scalar + UnitScalar>(
 /// incident energy ratio `E'/E = 1 / (1 + α(1 − cosθ))`, `α = E / m_e c²`.
 #[must_use]
 pub fn klein_nishina_differential<T: Scalar + UnitScalar>(energy: Energy<T>, cos_theta: T) -> T {
-    let r_e = T::from_f64(CLASSICAL_ELECTRON_RADIUS_M);
+    let r_e = T::from_f64(*CLASSICAL_ELECTRON_RADIUS.as_base());
     let one = <T as NumericElement>::ONE;
     let energy_mev = energy.in_unit::<MegaElectronVolt>();
-    let alpha = energy_mev * T::from_f64(ELECTRON_REST_ENERGY_MEV).recip();
+    let alpha =
+        energy_mev * T::from_f64(ELECTRON_REST_ENERGY.in_unit::<MegaElectronVolt>()).recip();
     let ratio = (one + alpha * (one - cos_theta)).recip();
     let sin_sq = one - cos_theta * cos_theta;
     T::from_f64(0.5) * r_e * r_e * ratio * ratio * (ratio.recip() + ratio - sin_sq)
@@ -114,7 +116,8 @@ pub fn klein_nishina_differential<T: Scalar + UnitScalar>(energy: Energy<T>, cos
 fn integrate_compton<T: Scalar + UnitScalar>(energy_mev: T, steps: usize) -> (T, T) {
     let one = <T as NumericElement>::ONE;
     let zero = <T as NumericElement>::ZERO;
-    let alpha = energy_mev * T::from_f64(ELECTRON_REST_ENERGY_MEV).recip();
+    let alpha =
+        energy_mev * T::from_f64(ELECTRON_REST_ENERGY.in_unit::<MegaElectronVolt>()).recip();
     let d_theta = T::PI * T::from_f64(steps as f64).recip();
     let two_pi = T::from_f64(2.0) * T::PI;
     let half = T::from_f64(0.5);
@@ -186,15 +189,15 @@ mod tests {
         Energy::from_unit::<MegaElectronVolt>(mev)
     }
 
-    // CODATA Thomson cross-section: 6.6524587321e-29 m². Independent numeric check
-    // of the (8/3)π r_e² formula against the published value.
+    // CODATA 2022 Thomson cross-section: 6.6524587051e-29 m². Independent numeric
+    // check of the (8/3)π r_e² formula against the published value.
     #[test]
     fn thomson_matches_published_value() {
         assert_relative_eq!(
             thomson_cross_section::<f64>(),
-            6.652_458_732_1e-29,
+            6.652_458_705_1e-29,
             epsilon = 1e-38,
-            max_relative = 1e-6
+            max_relative = 1e-9
         );
     }
 

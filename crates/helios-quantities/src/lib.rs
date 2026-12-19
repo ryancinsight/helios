@@ -9,8 +9,8 @@
 //!
 //! Domain compute is deliberately absent here: the generic numeric seam
 //! (`Scalar`, backed by `hermes`/`leto`) lands in `helios-math`, and physics,
-//! geometry, GPU, and orchestration layers build outward from that. Constants in
-//! this crate are `f64` literals at their definition boundary; higher layers
+//! geometry, GPU, and orchestration layers build outward from that. Universal
+//! constants come from Aequitas SI/CODATA 2022 typed quantities; higher layers
 //! convert into `T: Scalar` at call sites.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]

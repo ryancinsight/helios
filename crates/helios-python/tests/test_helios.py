@@ -14,8 +14,8 @@ import helios
 
 
 def test_thomson_cross_section() -> None:
-    # sigma_T = 8*pi/3 * r_e^2, r_e = 2.8179403262e-15 m -> 6.652e-29 m^2.
-    r_e = 2.8179403262e-15
+    # sigma_T = 8*pi/3 * r_e^2, r_e = 2.8179403205e-15 m (CODATA 2022) -> 6.652e-29 m^2.
+    r_e = 2.8179403205e-15
     expected = 8.0 * math.pi / 3.0 * r_e * r_e
     assert helios.thomson_cross_section() == pytest.approx(expected, rel=1e-9)
 
