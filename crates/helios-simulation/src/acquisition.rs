@@ -40,10 +40,10 @@ pub struct HelicalProjection<T: GeometryScalar> {
 /// For each projection the beam rotates in the **axial (x–y) plane** by the
 /// [`HelicalDelivery`] gantry angle while the couch advances the imaged slice
 /// along **z** — together tracing a helix. The central ray, aimed through the
-/// grid's axial centre at the projection's couch `z`, starts `source_distance_mm`
-/// behind isocentre and is forward-projected with sampling step `step_mm`. Rays
-/// that miss the grid (e.g. couch beyond the volume) record zero optical depth
-/// (full transmission).
+/// grid's axial centre at `z = mu.grid().origin().z + couch`, starts
+/// `source_distance_mm` behind isocentre and is forward-projected with sampling
+/// step `step_mm`. Rays that miss the grid (e.g. couch beyond the volume)
+/// record zero optical depth (full transmission).
 ///
 /// The independent per-projection forward projections are dispatched through
 /// moirai's [`Adaptive`] execution policy (sequential below its threshold, parallel
@@ -106,7 +106,7 @@ fn build_projection<T: GeometryScalar + UnitScalar>(
     // `gantry_basis` supplies the axial-plane centre and direction, and a
     // single-leaf frame (zero lateral offset) makes `beamlet_ray` reproduce the
     // `centre − dir·standoff` origin at the couch z-slice.
-    let (centre, dir, perp) = gantry_basis(mu.grid(), gantry_angle_rad);
+    let basis = gantry_basis(mu.grid(), gantry_angle_rad);
     let one_leaf = DeliveryFrame {
         projection,
         gantry_angle_rad,
@@ -114,9 +114,7 @@ fn build_projection<T: GeometryScalar + UnitScalar>(
         leaf_fluence: vec![EnergyPerArea::from_base(zero)],
     };
     let optical_depth = beamlet_ray(
-        centre,
-        dir,
-        perp,
+        &basis,
         &one_leaf,
         0,
         // A one-leaf frame has zero lateral offset, so the leaf pitch is unused.

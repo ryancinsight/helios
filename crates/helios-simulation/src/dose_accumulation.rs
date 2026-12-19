@@ -12,7 +12,7 @@
 //! A helical `TomoTherapy` fan: at gantry angle `θ` the beam travels along the
 //! axial-plane direction `d = (cosθ, sinθ, 0)`; each binary-MLC leaf is a beamlet
 //! laterally offset along the in-plane perpendicular `p = (−sinθ, cosθ, 0)` by
-//! `(leaf − centre)·leaf_width`, at the couch `z` slice. [`BeamGeometry`] selects
+//! `(leaf − centre)·leaf_width`, at `z = grid.origin().z + couch`. [`BeamGeometry`] selects
 //! whether the beamlets run parallel (small-fan approximation) or diverge from a
 //! point source (true fan, with inverse-square fluence falloff).
 //!
@@ -66,8 +66,11 @@ pub enum BeamGeometry<T: GeometryScalar> {
 ///
 /// `geometry` selects the beam model (parallel vs divergent point-source fan);
 /// `leaf_width` is the inter-leaf lateral pitch; `step` is the ray-march
-/// sampling step. Dose is linear in the per-leaf fluence, so scaling all fluence
-/// scales the dose and independent frames/leaves superpose (the test oracles).
+/// sampling step. `frame.couch` is measured relative to `mu.grid().origin().z`
+/// (`z = origin.z + couch`), matching how `x`/`y` track the grid's axial
+/// centre. Beamlets that miss the volume deposit zero dose. Dose is linear in
+/// the per-leaf fluence, so scaling all fluence scales the dose and independent
+/// frames/leaves superpose (the test oracles).
 ///
 /// # Errors
 ///
@@ -105,13 +108,13 @@ where
     F: FnMut(usize, T, Option<Beamlet<T>>) -> Result<(), E>,
 {
     let zero = <T as NumericElement>::ZERO;
-    let (centre, dir, perp) = gantry_basis(grid, frame.gantry_angle_rad);
+    let basis = gantry_basis(grid, frame.gantry_angle_rad);
     for (leaf, fluence) in frame.leaf_fluence.iter().enumerate() {
         let weight = *fluence.as_base();
         if weight <= zero {
             continue;
         }
-        let beamlet = beamlet_ray(centre, dir, perp, frame, leaf, leaf_width, geometry);
+        let beamlet = beamlet_ray(&basis, frame, leaf, leaf_width, geometry);
         visit(leaf, weight, beamlet)?;
     }
     Ok(())
@@ -130,7 +133,7 @@ fn deposit_frame_terma<T: GeometryScalar + UnitScalar>(
     step: Length<T>,
 ) -> Result<Vector3<T>, TransportError<T>> {
     let step_mm = step.in_unit::<Millimeter>();
-    let (_, dir, _) = gantry_basis(mu.grid(), frame.gantry_angle_rad);
+    let basis = gantry_basis(mu.grid(), frame.gantry_angle_rad);
     for_each_positive_leaf_beamlet(
         frame,
         mu.grid(),
@@ -149,7 +152,7 @@ fn deposit_frame_terma<T: GeometryScalar + UnitScalar>(
             Ok(())
         },
     )?;
-    Ok(dir)
+    Ok(basis.dir)
 }
 
 /// Beam-frame collapsed-cone scatter kernel for anisotropic delivered dose: a
@@ -290,16 +293,24 @@ pub(crate) struct Beamlet<T: GeometryScalar> {
     pub falloff: Option<(Point3<T>, T)>,
 }
 
+/// Per-frame gantry frame anchored to a voxel grid.
+pub(crate) struct GantryBasis<T: GeometryScalar> {
+    pub centre: Point3<T>,
+    pub origin_z: T,
+    pub dir: Vector3<T>,
+    pub perp: Vector3<T>,
+}
+
 /// Construct the [`Beamlet`] for one MLC `leaf` of a `frame` under the selected
 /// [`BeamGeometry`]. Shared by dose accumulation and portal dosimetry so the fan
 /// geometry lives in one place.
 ///
-/// `centre` is the grid axial centre; `dir`/`perp` the gantry basis (central-axis
-/// and in-plane lateral). Returns `None` if the resulting direction is degenerate.
+/// `basis` supplies the grid axial centre, `origin_z` (`grid.origin().z`), and
+/// gantry directions (`dir`/`perp`). Couch position is interpreted relative to
+/// `origin_z` (`z = origin_z + couch_mm`). Returns `None` if the resulting
+/// direction is degenerate.
 pub(crate) fn beamlet_ray<T: GeometryScalar + UnitScalar>(
-    centre: Point3<T>,
-    dir: Vector3<T>,
-    perp: Vector3<T>,
+    basis: &GantryBasis<T>,
     frame: &DeliveryFrame<T>,
     leaf: usize,
     leaf_width: Length<T>,
@@ -307,7 +318,8 @@ pub(crate) fn beamlet_ray<T: GeometryScalar + UnitScalar>(
 ) -> Option<Beamlet<T>> {
     let zero = <T as NumericElement>::ZERO;
     let leaf_width_mm = leaf_width.in_unit::<Millimeter>();
-    let couch_mm = frame.couch.in_unit::<Millimeter>();
+    let z_mm = basis.origin_z + frame.couch.in_unit::<Millimeter>();
+    let (centre, dir, perp) = (basis.centre, basis.dir, basis.perp);
     let leaves = frame.leaf_fluence.len();
     let centre_leaf = <T as GeometryScalar>::from_f64((leaves as f64 - 1.0) * 0.5);
     let offset = (<T as GeometryScalar>::from_f64(leaf as f64) - centre_leaf) * leaf_width_mm;
@@ -321,7 +333,7 @@ pub(crate) fn beamlet_ray<T: GeometryScalar + UnitScalar>(
                 Point3::new(
                     centre.x + perp.x * offset - dir.x * standoff_mm,
                     centre.y + perp.y * offset - dir.y * standoff_mm,
-                    couch_mm,
+                    z_mm,
                 ),
                 dir,
                 None,
@@ -336,7 +348,7 @@ pub(crate) fn beamlet_ray<T: GeometryScalar + UnitScalar>(
             let focal = Point3::new(
                 centre.x - dir.x * source_axis_mm,
                 centre.y - dir.y * source_axis_mm,
-                couch_mm,
+                z_mm,
             );
             let aim = Vector3::new(
                 perp.x * offset + dir.x * source_axis_mm,
@@ -351,20 +363,22 @@ pub(crate) fn beamlet_ray<T: GeometryScalar + UnitScalar>(
         .map(|ray| Beamlet { ray, falloff })
 }
 
-/// The gantry basis `(centre, dir, perp)` for a frame's gantry angle over `grid`.
+/// The [`GantryBasis`] for a frame's gantry angle over `grid`.
 pub(crate) fn gantry_basis<T: GeometryScalar + UnitScalar>(
     grid: &helios_domain::VoxelGrid<T>,
     gantry_angle_rad: Angle<T>,
-) -> (Point3<T>, Vector3<T>, Vector3<T>) {
+) -> GantryBasis<T> {
     let zero = <T as NumericElement>::ZERO;
     let centre = grid.index_centre();
+    let origin_z = grid.origin().z;
     let angle = gantry_angle_rad.in_unit::<Radian>();
     let (cos, sin) = (angle.cos(), angle.sin());
-    (
+    GantryBasis {
         centre,
-        Vector3::new(cos, sin, zero),
-        Vector3::new(-sin, cos, zero),
-    )
+        origin_z,
+        dir: Vector3::new(cos, sin, zero),
+        perp: Vector3::new(-sin, cos, zero),
+    }
 }
 
 #[cfg(test)]
