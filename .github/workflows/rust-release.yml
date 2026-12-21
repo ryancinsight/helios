@@ -74,15 +74,15 @@ jobs:
       rust-toolchain: "1.97.0"
       cohort-json: >-
         {
-          "helios-analysis": "0.3.0",
-          "helios-domain": "0.2.1",
-          "helios-gpu": "0.2.0",
-          "helios-imaging": "0.3.0",
-          "helios-math": "0.2.0",
-          "helios-physics": "0.2.0",
-          "helios-planning": "0.2.0",
-          "helios-python": "0.2.0",
-          "helios-quantities": "0.2.0",
-          "helios-simulation": "0.2.0",
-          "helios-solver": "0.2.1"
+          "helios-analysis": "0.4.0",
+          "helios-domain": "0.3.0",
+          "helios-gpu": "0.3.0",
+          "helios-imaging": "0.4.0",
+          "helios-math": "0.3.0",
+          "helios-physics": "0.3.0",
+          "helios-planning": "0.3.0",
+          "helios-python": "0.3.0",
+          "helios-quantities": "0.3.0",
+          "helios-simulation": "0.3.0",
+          "helios-solver": "0.3.0"
         }

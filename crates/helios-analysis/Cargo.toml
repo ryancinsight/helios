@@ -2,7 +2,7 @@
 name = "helios-analysis"
 description = "Helios dosimetric analysis: dose-volume histograms and the gamma index (dose-difference / distance-to-agreement) for plan/measurement comparison."
 edition.workspace = true
-version = "0.3.0"
+version = "0.4.0"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
