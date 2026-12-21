@@ -20,4 +20,4 @@ jobs:
           base64 -w 800 Cargo.lock | sed 's/^/LOCK64 /'
           cargo tree -p helios-analysis --edges normal --depth 2
           cargo tree --locked -d | grep -E '^(aequitas|leto|coeus|mnemosyne-memory |iris-viz)' || true
-      - run: cargo check --locked --workspace --all-features --all-targets --message-format=short
+      - run: cargo check --keep-going --locked --workspace --all-features --all-targets --message-format=short

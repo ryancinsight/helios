@@ -111,7 +111,7 @@ impl<T: Scalar> VoxelGrid<T> {
         })?;
         Ok(Self {
             sampling,
-            pose: Isometry3::from_parts(Translation3::from_vector(origin.coords), rotation),
+            pose: Isometry3::from_parts(Translation3::from_vector(*origin.coords()), rotation),
         })
     }
 
@@ -148,7 +148,7 @@ impl<T: Scalar> VoxelGrid<T> {
     /// Map continuous voxel-index coordinates to world/patient coordinates (mm).
     #[must_use]
     pub fn index_to_world(&self, index: Point3<T>) -> Point3<T> {
-        let [x, y, z] = self.sampling.displacement_from_index(index.coords.data);
+        let [x, y, z] = self.sampling.displacement_from_index(*index.as_array());
         self.pose.transform_point(Point3::new(x, y, z))
     }
 
@@ -158,7 +158,7 @@ impl<T: Scalar> VoxelGrid<T> {
         let local = self.pose.inverse().transform_point(world);
         let [x, y, z] = self
             .sampling
-            .index_from_displacement_with_reciprocal(local.coords.data);
+            .index_from_displacement_with_reciprocal(*local.as_array());
         Point3::new(x, y, z)
     }
 
@@ -289,13 +289,13 @@ mod tests {
 
         let world = grid.voxel_center(1, 1, 1);
         let expected = [T::from_f64(7.0), T::from_f64(22.0), T::from_f64(34.0)];
-        for (&actual, expected) in world.coords.data.iter().zip(expected) {
+        for (&actual, expected) in world.as_array().iter().zip(expected) {
             assert!((actual - expected).abs() <= tolerance);
         }
 
         let index = Point3::new(T::from_f64(1.5), T::from_f64(0.75), T::from_f64(2.25));
         let round_trip = grid.world_to_index(grid.index_to_world(index));
-        for (&actual, &expected) in round_trip.coords.data.iter().zip(index.coords.data.iter()) {
+        for (&actual, &expected) in round_trip.as_array().iter().zip(index.as_array().iter()) {
             assert!((actual - expected).abs() <= tolerance);
         }
     }
@@ -331,9 +331,9 @@ mod tests {
             Length::from_unit::<Millimeter>(s(4.0)),
         ];
         let [sx, sy, sz] = lengths.map(|length| length.in_unit::<Millimeter>());
-        let pose = Isometry3::from_parts(Translation3::from_vector(origin.coords), rotation);
+        let pose = Isometry3::from_parts(Translation3::from_vector(*origin.coords()), rotation);
         let inverse = pose.inverse();
-        let bits = |p: Point3<T>| p.coords.data.map(|value| value.to_f64().to_bits());
+        let bits = |p: Point3<T>| p.as_array().map(|value| value.to_f64().to_bits());
 
         for dims in [[5, 7, 9], [5, 1, 9]] {
             let grid = VoxelGrid::oriented(dims, lengths, origin, rotation)
@@ -369,10 +369,10 @@ mod tests {
                         // coordinates, including edges, corners and singleton axes.
                         for axis in 0..3 {
                             for adjacent in [
-                                next_down(world.coords.data[axis]),
-                                next_up(world.coords.data[axis]),
+                                next_down(world.as_array()[axis]),
+                                next_up(world.as_array()[axis]),
                             ] {
-                                let mut neighbor = world.coords.data;
+                                let mut neighbor = *world.as_array();
                                 neighbor[axis] = adjacent;
                                 check_world(Point3::new(neighbor[0], neighbor[1], neighbor[2]));
                             }

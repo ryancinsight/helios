@@ -144,6 +144,8 @@ pub(super) fn read_slice(path: &std::path::Path) -> Result<SliceRaw, HeliosError
         &obj,
         DecodeFrameRequest {
             frame_index: 0,
+            // Preserve the existing unmasked, rescaled sample stream.
+            stored_padding: None,
             transfer_syntax,
             layout: PixelLayout {
                 rows,
