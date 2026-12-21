@@ -133,7 +133,7 @@ consus-hdf5 = { version = "0.6.0", features = ["std"] }
 consus-io = { version = "0.5.0", features = ["std"] }
 # Numeric datatype SSOT (Scalar seam: RealField/FloatElement/NumericElement).
 aequitas = { version = "0.12.0", default-features = false, features = ["std"] }
-proteus = { package = "proteus-mat", version = "0.6.0" }
+proteus = { package = "proteus-mat", version = "0.7.0" }
 hyperion = { package = "hyperion-transport", version = "0.6.0" }
 eunomia = { version = "0.13.5" }
 tyche-core = "0.7.0"
@@ -186,6 +186,7 @@ codegen-units = 1
 strip = "symbols"
 
 [patch.crates-io]
-hyperion-transport = { git = "https://github.com/ryancinsight/hyperion", rev = "2203372307f074b499bd4257c608312b39f0f5b3" }
+proteus-mat = { git = "https://github.com/ryancinsight/proteus", rev = "40a07c8f7e96158b9aac2e1a5b0072008ebd003d" }
+hyperion-transport = { git = "https://github.com/ryancinsight/hyperion", rev = "7726f87926ae22a1ae8bd9d369de337e05924cc3" }
 asclepius = { git = "https://github.com/ryancinsight/asclepius", rev = "0ac36605241a1982ea5fb79862c391feff4743fd" }
 asclepius-coeus = { git = "https://github.com/ryancinsight/asclepius", rev = "0ac36605241a1982ea5fb79862c391feff4743fd" }

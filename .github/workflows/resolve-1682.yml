@@ -19,4 +19,4 @@ jobs:
           sha256sum Cargo.lock
           cargo tree -p helios-analysis --edges normal --depth 2
           cargo tree --locked -d | grep -E '^(aequitas|leto|coeus|mnemosyne-memory |iris-viz)' || true
-      - run: cargo check --locked --workspace --all-features --message-format=short
+      - run: cargo check --locked --workspace --all-features --all-targets --message-format=short
