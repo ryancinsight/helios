@@ -1,7 +1,7 @@
 name: Resolve provider dependencies
 on:
   push:
-    branches: ['ci/1682-resolve-1']
+    branches: ['ci/1682-gpu-metric-units']
 permissions:
   contents: read
 jobs:
@@ -15,9 +15,6 @@ jobs:
         with:
           toolchain: 1.97.0
       - run: cargo metadata --format-version 1 > /dev/null
-      - run: |
-          sha256sum Cargo.lock
-          base64 -w 800 Cargo.lock | sed 's/^/LOCK64 /'
-          cargo tree -p helios-analysis --edges normal --depth 2
-          cargo tree --locked -d | grep -E '^(aequitas|leto|coeus|mnemosyne-memory |iris-viz)' || true
-      - run: cargo check --locked --workspace --all-features --all-targets --message-format=short
+      - run: cargo test --locked -p helios-gpu --lib --message-format=short
+      - run: cargo clippy --locked -p helios-gpu --all-targets --message-format=short -- -D warnings
+      - run: cargo fmt -p helios-gpu -- --check
