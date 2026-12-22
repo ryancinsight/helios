@@ -11,6 +11,7 @@ use consus_hdf5::file::{reader, writer, Hdf5File};
 use consus_hdf5::object_header::message_types;
 use consus_io::MemCursor;
 use helios_domain::{load_volume_hdf5, save_volume_hdf5};
+use helios_math::Vector3;
 use helios_quantities::HeliosError;
 use tracing::{info_span, subscriber::DefaultGuard};
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -223,9 +224,9 @@ fn canonical_archive_preserves_bits_pose_and_source_bytes() {
         assert!((value - target).abs() <= 8.0 * f32::EPSILON * target.abs());
     }
     let rotation = volume.grid().pose().rotation;
-    let x_axis = rotation.transform_vector([1.0, 0.0, 0.0].into());
-    let y_axis = rotation.transform_vector([0.0, 1.0, 0.0].into());
-    let z_axis = rotation.transform_vector([0.0, 0.0, 1.0].into());
+    let x_axis: Vector3<f64> = rotation.transform_vector([1.0, 0.0, 0.0].into());
+    let y_axis: Vector3<f64> = rotation.transform_vector([0.0, 1.0, 0.0].into());
+    let z_axis: Vector3<f64> = rotation.transform_vector([0.0, 0.0, 1.0].into());
     // sqrt(2)/2 reconstruction and quaternion rotation involve rounded
     // products and sums. The fixed quarter-turn permits a small ULP envelope.
     for (actual, expected) in [
