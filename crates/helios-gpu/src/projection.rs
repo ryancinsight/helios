@@ -8,12 +8,35 @@
 //! validation report). Differentially validated against the CPU
 //! [`forward_project_ray`](helios_solver::forward_project_ray) reference.
 
+use aequitas::systems::si::{quantities::Length, units::Millimeter};
 use helios_domain::Volume;
 use helios_math::UnitQuaternion;
-use helios_quantities::constants::MM_PER_CM;
+use helios_quantities::constants::CM_PER_M;
 use hephaestus_core::{BlockWidth, ComputeDevice, HephaestusError, Result};
 use hephaestus_wgpu::{ray_line_integrals_into, FieldGeometry, WgpuBuffer, WgpuDevice, RAY_STRIDE};
 use themis::{MemoryTier, PlacementHint};
+
+// Helios accepts millimetres. Hephaestus uses metre-valued lanes for positions
+// and leaves the three dimensionless direction components unchanged.
+fn millimetres(value: f32) -> Length<f32> {
+    Length::from_unit::<Millimeter>(value)
+}
+
+fn pack_rays(rays: &[f32]) -> Result<Vec<f32>> {
+    let mut packed = Vec::with_capacity(rays.len());
+    for ray in rays.chunks_exact(RAY_STRIDE) {
+        let origin = [ray[0], ray[1], ray[2]].map(millimetres);
+        let direction = [ray[3], ray[4], ray[5]];
+        let record = hephaestus_wgpu::Ray::new(origin, direction)?;
+        packed.extend_from_slice(&record.lanes());
+    }
+    Ok(packed)
+}
+
+fn optical_depth(integral: f32) -> f32 {
+    // The field is in cm⁻¹ and the kernel integrates over metres.
+    integral * CM_PER_M as f32
+}
 
 /// An attenuation volume resident on the GPU, ready for batched forward
 /// projection.
@@ -59,19 +82,19 @@ impl GpuProjector {
         };
         let spacing = grid.spacing();
         let origin = grid.origin();
-        Ok(FieldGeometry {
-            dims: [
+        FieldGeometry::new(
+            [
                 dims_u32(nx, "dims.x")?,
                 dims_u32(ny, "dims.y")?,
                 dims_u32(nz, "dims.z")?,
             ],
-            origin: [origin.x, origin.y, origin.z],
-            spacing,
-        })
+            [origin.x, origin.y, origin.z].map(millimetres),
+            spacing.map(millimetres),
+        )
     }
 
     /// Forward-project a packed ray batch, writing one optical depth `τ = ∫μ dl`
-    /// (dimensionless: mm path lengths × cm⁻¹ μ, converted mm→cm) per ray.
+    /// (dimensionless: metre path lengths × cm⁻¹ μ, converted m→cm) per ray.
     ///
     /// `rays` holds [`RAY_STRIDE`] `f32`s per ray (`origin.xyz` in mm, then a
     /// **unit** direction). Rays that miss the grid record `0` (matching the
@@ -80,7 +103,7 @@ impl GpuProjector {
     ///
     /// # Errors
     /// [`HephaestusError`] on transfer/dispatch failure or a `rays`/`out` length
-    /// mismatch.
+    /// mismatch, non-finite ray components, or an invalid sampling step.
     pub fn project_into(
         &self,
         device: &WgpuDevice,
@@ -98,22 +121,20 @@ impl GpuProjector {
             return Ok(());
         }
         let device_hint = PlacementHint::Tier(MemoryTier::Device);
-        let ray_buf = device.upload_with_hint(rays, device_hint)?;
+        let ray_buf = device.upload_with_hint(&pack_rays(rays)?, device_hint)?;
         let out_buf = device.alloc_zeroed_with_hint::<f32>(out.len(), device_hint)?;
         ray_line_integrals_into(
             device,
             &self.field,
             self.geometry,
             &ray_buf,
-            step_mm,
+            millimetres(step_mm),
             &out_buf,
             BlockWidth::DEFAULT,
         )?;
         device.download(&out_buf, out)?;
-        // Kernel integrates in world (mm) units; μ is cm⁻¹ → scale mm→cm.
-        let scale = (MM_PER_CM as f32).recip();
         for tau in out.iter_mut() {
-            *tau *= scale;
+            *tau = optical_depth(*tau);
         }
         Ok(())
     }
@@ -122,7 +143,6 @@ impl GpuProjector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aequitas::systems::si::{quantities::Length, units::Millimeter};
     use helios_domain::VoxelGrid;
     use helios_math::{Point3, Ray, Vector3};
     use helios_solver::forward_project_ray;
@@ -143,6 +163,34 @@ mod tests {
         Volume::from_shape_fn(grid, |idx| {
             0.002 * idx[0] as f32 + 0.0015 * idx[1] as f32 + 0.001 * idx[2] as f32 + 0.02
         })
+    }
+
+    #[test]
+    fn field_and_ray_share_metre_coordinates() {
+        let grid = VoxelGrid::axis_aligned(
+            [2, 3, 4],
+            [2.0, 3.0, 4.0].map(millimetres),
+            Point3::new(-125.0, 250.0, 500.0),
+        )
+        .expect("grid");
+        let volume = Volume::from_shape_fn(grid, |_| 0.25);
+        let geometry = GpuProjector::field_geometry(&volume).expect("geometry");
+        let origin = geometry.origin().map(Length::into_base);
+        let spacing = geometry.spacing().map(Length::into_base);
+        assert_eq!(origin, [-0.125, 0.25, 0.5]);
+        for (actual, expected) in spacing.into_iter().zip([0.002, 0.003, 0.004]) {
+            assert!((actual - expected).abs() < 1.0e-9);
+        }
+        let rays = [
+            -125.0, 250.0, 500.0, 0.0, -1.0, 0.0, 0.0, 1000.0, 0.0, 1.0, 0.0, 0.0,
+        ];
+        let packed = pack_rays(&rays).expect("pack");
+        assert_eq!(&packed[..3], &origin);
+        assert_eq!(&packed[3..6], &rays[3..6]);
+        assert_eq!(&packed[6..], &[0.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
+        assert!(pack_rays(&[0.0, 0.0, 0.0, f32::NAN, 0.0, 1.0]).is_err());
+        // A 1 cm chord in a uniform 0.25 cm⁻¹ field has optical depth 0.25.
+        assert!((optical_depth(0.25 * 0.01) - 0.25).abs() < f32::EPSILON);
     }
 
     #[test]

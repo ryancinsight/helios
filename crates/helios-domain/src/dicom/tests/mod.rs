@@ -102,6 +102,10 @@ fn missing_and_malformed_bits_stored_are_rejected_at_dicom_boundary() {
     let cases = [
         (BitsStoredFixture::Missing, "BitsStored: missing BitsStored"),
         (
+            BitsStoredFixture::Value(0),
+            "decode: bits_stored=0 is outside 1..=bits_allocated (16)",
+        ),
+        (
             BitsStoredFixture::Value(17),
             "decode: bits_stored=17 is outside 1..=bits_allocated (16)",
         ),

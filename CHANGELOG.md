@@ -9,6 +9,12 @@ under a Breaking subsection.
 
 ### Breaking
 
+- [major] Public quantities now use Aequitas 0.12 and layouts use Leto 0.55.
+  Update callers passing typed quantities or GPU operands across crate boundaries.
+  The projector still accepts millimetres and inverse centimetres. It converts
+  geometry, ray origins and step lengths to metres for Hephaestus and scales
+  the integral back to dimensionless optical depth.
+
 - [major] `helios-imaging` translation searches return `RegistrationError`.
   Match `GridMismatch` for incompatible grids and `Kernel(error)` for the
   original `TranslationRegistrationError`. Successful shifts remain in voxels
