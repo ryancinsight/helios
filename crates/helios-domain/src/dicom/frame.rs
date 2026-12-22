@@ -102,6 +102,13 @@ pub(super) fn read_slice(path: &std::path::Path) -> Result<SliceRaw, HeliosError
     let bits_stored = obj
         .required_unsigned(tags::BITS_STORED, "BitsStored")
         .map_err(|e| dicom_err("BitsStored", e))?;
+    if bits_stored == 0 || bits_stored > bits_allocated {
+        return Err(HeliosError::Dicom {
+            reason: format!(
+                "decode: bits_stored={bits_stored} is outside 1..=bits_allocated ({bits_allocated})"
+            ),
+        });
+    }
     let pixel_representation =
         if opt_u16(&obj, tags::PIXEL_REPRESENTATION, "PixelRepresentation", 0)? == 1 {
             PixelSignedness::Signed
