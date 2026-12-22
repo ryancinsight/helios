@@ -105,9 +105,7 @@ criterion = "0.5"
 # Atlas provider declarations shared by Helios workspace members.
 # ARCHITECTURE.md defines the layer map.
 # Imaging foundation (DICOM/MVCT I/O, registration, VTK).
-# 0.58 on crates.io still requires Eunomia 0.12. Use the 0.59 revision
-# with matching scalar traits until the registry release.
-ritk-registration = { version = "0.59.0", git = "https://github.com/ryancinsight/ritk.git", rev = "0e5d98647d530d25b6acb2afad5fc737d6c29b43" }
+ritk-registration = "0.59.0"
 # Native DICOM parse/decode (CT/MVCT real-input path). ritk-dicom owns parsing,
 # typed attribute access, transfer-syntax dispatch, and pixel decoding.
 ritk-dicom = "0.7.0"
@@ -136,7 +134,7 @@ aequitas = { version = "0.12.0", default-features = false, features = ["std"] }
 proteus = { package = "proteus-mat", version = "0.7.0" }
 hyperion = { package = "hyperion-transport", version = "0.6.0" }
 eunomia = { version = "0.13.5" }
-tyche-core = "0.7.0"
+tyche-core = "0.7.13"
 horae = { package = "horae-time", version = "0.9.0" }
 # Array substrate + geometry primitives, and portable SIMD.
 # Helios installs its global allocator through helios-allocator.
