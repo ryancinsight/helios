@@ -32,8 +32,8 @@ helios-quantities                                       foundation
 ```
 
 Helios uses Horae 0.9 with Aequitas 0.12, Eunomia 0.13 and Leto 0.55.
-The workspace targets Asclepius 0.8, its Coeus adapter and RITK DICOM 0.7. RITK Registration uses Git while 0.59 awaits publication; verify its
-registry package before releasing the next Helios cohort. Hyperion owns photon/optical
+The workspace uses the crates.io releases of Asclepius 0.8, its Coeus adapter,
+RITK DICOM 0.7 and RITK Registration 0.59. Hyperion owns photon/optical
 coefficient validation and transport laws; Proteus owns material density;
 Helios owns CT calibration, spatial projection, dose, imaging, and delivery.
 Helios does not mirror or re-export either provider vocabulary. Full crate
