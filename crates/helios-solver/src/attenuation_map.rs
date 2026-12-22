@@ -46,7 +46,7 @@ impl<T> From<TransportError<T>> for AttenuationMapError<T> {
     }
 }
 
-impl<T: fmt::Debug> fmt::Display for AttenuationMapError<T> {
+impl<T: UnitScalar + fmt::Debug + fmt::Display> fmt::Display for AttenuationMapError<T> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDensity(error) => write!(formatter, "invalid calibrated density: {error}"),
@@ -55,7 +55,7 @@ impl<T: fmt::Debug> fmt::Display for AttenuationMapError<T> {
     }
 }
 
-impl<T: fmt::Debug> core::error::Error for AttenuationMapError<T> {}
+impl<T: UnitScalar + fmt::Debug + fmt::Display> core::error::Error for AttenuationMapError<T> {}
 
 /// Map a CT volume (Hounsfield units) to a linear-attenuation volume `μ` (cm⁻¹)
 /// at a fixed photon energy.

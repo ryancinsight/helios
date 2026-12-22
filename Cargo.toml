@@ -186,7 +186,4 @@ codegen-units = 1
 strip = "symbols"
 
 [patch.crates-io]
-proteus-mat = { git = "https://github.com/ryancinsight/proteus", rev = "40a07c8f7e96158b9aac2e1a5b0072008ebd003d" }
-hyperion-transport = { git = "https://github.com/ryancinsight/hyperion", rev = "7726f87926ae22a1ae8bd9d369de337e05924cc3" }
-asclepius = { git = "https://github.com/ryancinsight/asclepius", rev = "0ac36605241a1982ea5fb79862c391feff4743fd" }
-asclepius-coeus = { git = "https://github.com/ryancinsight/asclepius", rev = "0ac36605241a1982ea5fb79862c391feff4743fd" }
+hyperion-transport = { git = "https://github.com/ryancinsight/hyperion", rev = "0ffa8c7df58ba2900c0111714b479fbe40c761ff" }
