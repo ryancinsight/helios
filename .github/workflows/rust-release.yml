@@ -72,6 +72,7 @@ jobs:
       id-token: write # OIDC trusted publishing; no stored registry token.
     with:
       rust-toolchain: "1.97.0"
+      semver-baseline-source: locked-registry
       cohort-json: >-
         {
           "helios-analysis": "0.4.0",
