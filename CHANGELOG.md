@@ -15,6 +15,11 @@ under a Breaking subsection.
   geometry, ray origins and step lengths to metres for Hephaestus and scales
   the integral back to dimensionless optical depth.
 
+- [major] `helios-imaging` translation searches return `RegistrationError`.
+  Match `GridMismatch` for incompatible grids and `Kernel(error)` for the
+  original `TranslationRegistrationError`. Successful shifts remain in voxels
+  of the fixed grid (#266, related to #264).
+
 - [major] `deposit_ray_terma` and `deposit_ray_terma_diverging` now return
   `Result<EnergyPerArea<T>, TransportError<T>>` instead of
   `Result<AbsorbedDose<T>, TransportError<T>>`, honestly labeling the
