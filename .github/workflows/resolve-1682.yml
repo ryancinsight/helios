@@ -16,6 +16,7 @@ jobs:
           toolchain: 1.97.0
           components: rustfmt
       - run: |
+          cargo generate-lockfile
           cargo metadata --format-version 1 >/dev/null
           if grep -q '^source = "git+' Cargo.lock; then exit 1; fi
           sha256sum Cargo.lock
