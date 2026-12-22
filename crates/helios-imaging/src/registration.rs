@@ -349,19 +349,29 @@ mod tests {
             f64::EPSILON * 32.0,
         )
         .expect("quarter turn");
+        let oriented = VoxelGrid::oriented(dims, spacing, origin, rotated).expect("rotated grid");
         for grid in [
             VoxelGrid::axis_aligned([5, 5, 1], spacing, origin),
             VoxelGrid::axis_aligned([27, 3, 1], spacing, origin),
             VoxelGrid::axis_aligned(dims, anisotropic, origin),
             VoxelGrid::axis_aligned(dims, spacing, shifted),
-            VoxelGrid::oriented(dims, spacing, origin, rotated),
+            Ok(oriented),
         ] {
             // A kernel call would report either a shape error or non-finite input.
             let moving = Volume::from_shape_fn(grid.expect("valid grid"), |_| f64::NAN);
             let mismatch = Err(RegistrationError::GridMismatch);
             assert_eq!(register_translation(&fixed, &moving, [1, 1, 0]), mismatch);
-            assert_eq!(register_translation_ncc(&fixed, &moving, [1, 1, 0]), mismatch);
+            assert_eq!(
+                register_translation_ncc(&fixed, &moving, [1, 1, 0]),
+                mismatch
+            );
         }
+
+        // A shared rotated pose is valid. The shift remains in index coordinates.
+        let a = Volume::from_shape_fn(oriented, |i| if i == [4, 4, 0] { 2.0 } else { 1.0 });
+        let b = Volume::from_shape_fn(oriented, |i| if i == [5, 4, 0] { 2.0 } else { 1.0 });
+        assert_eq!(register_translation(&a, &b, [1, 0, 0]), Ok([1, 0, 0]));
+        assert_eq!(register_translation_ncc(&a, &b, [1, 0, 0]), Ok([1, 0, 0]));
     }
 
     #[test]

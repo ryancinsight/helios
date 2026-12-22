@@ -31,13 +31,21 @@ let detected_shift = register_translation(&reference, &daily, [5, 5, 5])
     .expect("shared grid, finite voxels");
 // → [3, -2, 1] exactly matching the applied error
 
-// Convert to mm for couch shift table
-let couch_mm: Vec<f64> = detected_shift.iter().map(|&s| s as f64 * voxel_mm).collect();
+// Index-axis displacement in mm for this axis-aligned, isotropic example.
+let displacement_mm: Vec<f64> = detected_shift.iter().map(|&s| s as f64 * voxel_mm).collect();
 ```
 
-The registrar returns a typed error rather than a sentinel displacement: a grid
-that does not account for both buffers, a search radius beyond `isize::MAX`, a
-non-finite voxel, or a search in which no candidate had a defined metric.
+Both translation metrics check the dimensions, spacing, origin and orientation
+of the two grids for exact equality. A mismatch returns
+`RegistrationError::GridMismatch` before scoring. Resample onto a common
+grid first if the two acquisitions differ. Equal voxel counts alone do not
+establish alignment. `RegistrationError::Kernel(error)` carries the original
+RITK error for an invalid search radius, a non-finite voxel or a search in
+which no candidate had a defined metric.
+
+The result is a displacement in fixed-grid index coordinates. For anisotropic
+or oblique images the conversion to world coordinates requires each axis's
+spacing and the grid rotation. The result is not a couch command.
 
 ## Physics Background
 
@@ -49,8 +57,8 @@ the mean squared intensity difference over the overlap region:
 cost(s) = mean_v ( daily(v) − reference(v − s) )²
 ```
 
-For a uniform phantom translated by integer voxels the minimum is exactly zero
-at the true shift — the deterministic, analytically verifiable base case.
+For this textured phantom the exact applied shift produces zero error.
+A uniform phantom cannot distinguish shifts over a constant overlap.
 Sub-voxel shifts require interpolation (helios H-044b); rotation and deformable
 registration scale up through `ritk` mutual-information.
 
