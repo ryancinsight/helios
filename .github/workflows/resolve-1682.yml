@@ -15,32 +15,28 @@ jobs:
         with:
           toolchain: 1.97.0
           components: rustfmt
-      - name: Resolve actual provider releases (existing RITK Git pin retained)
+      - name: Diagnose whether the existing published registration API is sufficient
         run: |
-          test "$(grep -c '^\[patch\.' Cargo.toml || true)" = 0
-          cargo metadata --format-version 1 > /dev/null
-          sha256sum Cargo.lock
-          base64 -w 800 Cargo.lock | sed 's/^/LOCK64 /'
-          cargo tree --locked -p helios-analysis --edges normal --depth 2
-          cargo tree --locked -d | grep -E '^(aequitas|leto|coeus|mnemosyne-memory |iris-viz)' || true
-      - run: cargo fmt --all -- --check
-        if: always()
-      - run: cargo check --keep-going --locked --workspace --all-features --all-targets --message-format=short
-        if: always()
-      - name: Probe registry-only RITK registration and resolve without Git pin
-        if: always()
-        run: |
-          cargo info ritk-registration@0.59.0
+          set -euo pipefail
+          cargo info --registry crates-io ritk-registration@0.58.0
           python3 - <<'PY'
           from pathlib import Path
           p = Path("Cargo.toml")
           s = p.read_text()
           old = 'ritk-registration = { version = "0.59.0", git = "https://github.com/ryancinsight/ritk.git", rev = "0e5d98647d530d25b6acb2afad5fc737d6c29b43" }'
           assert s.count(old) == 1
-          p.write_text(s.replace(old, 'ritk-registration = "0.59.0"'))
+          assert '[patch.' not in s
+          p.write_text(s.replace(old, 'ritk-registration = "=0.58.0"'))
           PY
-          cargo metadata --format-version 1 > /dev/null
+          cargo metadata --format-version 1 > /tmp/helios-metadata.json
           if grep -q '^source = "git+' Cargo.lock; then exit 1; fi
           sha256sum Cargo.lock
-          base64 -w 800 Cargo.lock | sed 's/^/CLEANLOCK64 /'
-          cargo check --keep-going --locked --workspace --all-features --all-targets --message-format=short
+          cargo tree --locked -p helios-analysis --edges normal --depth 2
+          cargo tree --locked -d | grep -E '^(aequitas|leto|coeus|mnemosyne-memory |iris-viz)' || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: helios-registration-058-diagnostic-lock
+          path: Cargo.lock
+      - run: cargo fmt --all -- --check
+      - run: cargo check --keep-going --locked --workspace --all-features --all-targets --message-format=short
+      - run: cargo test --locked -p helios-analysis --all-features
