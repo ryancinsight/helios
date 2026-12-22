@@ -15,13 +15,32 @@ jobs:
         with:
           toolchain: 1.97.0
           components: rustfmt
-      - run: cargo metadata --format-version 1 > /dev/null
-      - run: |
+      - name: Resolve actual provider releases (existing RITK Git pin retained)
+        run: |
+          test "$(grep -c '^\[patch\.' Cargo.toml || true)" = 0
+          cargo metadata --format-version 1 > /dev/null
           sha256sum Cargo.lock
           base64 -w 800 Cargo.lock | sed 's/^/LOCK64 /'
-          cargo tree -p helios-analysis --edges normal --depth 2
+          cargo tree --locked -p helios-analysis --edges normal --depth 2
           cargo tree --locked -d | grep -E '^(aequitas|leto|coeus|mnemosyne-memory |iris-viz)' || true
       - run: cargo fmt --all -- --check
         if: always()
       - run: cargo check --keep-going --locked --workspace --all-features --all-targets --message-format=short
         if: always()
+      - name: Probe registry-only RITK registration and resolve without Git pin
+        if: always()
+        run: |
+          cargo info ritk-registration@0.59.0
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("Cargo.toml")
+          s = p.read_text()
+          old = 'ritk-registration = { version = "0.59.0", git = "https://github.com/ryancinsight/ritk.git", rev = "0e5d98647d530d25b6acb2afad5fc737d6c29b43" }'
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, 'ritk-registration = "0.59.0"'))
+          PY
+          cargo metadata --format-version 1 > /dev/null
+          if grep -q '^source = "git+' Cargo.lock; then exit 1; fi
+          sha256sum Cargo.lock
+          base64 -w 800 Cargo.lock | sed 's/^/CLEANLOCK64 /'
+          cargo check --keep-going --locked --workspace --all-features --all-targets --message-format=short

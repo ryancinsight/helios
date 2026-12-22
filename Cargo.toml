@@ -184,6 +184,3 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
-
-[patch.crates-io]
-hyperion-transport = { git = "https://github.com/ryancinsight/hyperion", rev = "0ffa8c7df58ba2900c0111714b479fbe40c761ff" }
