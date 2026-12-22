@@ -9,8 +9,8 @@
 //! [`classical::translation`](ritk_registration::classical::translation) kernel:
 //! two borrowed flat buffers, a zero-sized metric policy resolved statically, and
 //! no allocation. Helios supplies the [`Volume`] views and the displacement sign
-//! convention, and re-exports the kernel's typed error as
-//! [`TranslationRegistrationError`] so callers need not name the provider.
+//! convention. It checks grid equality before scoring because the kernel
+//! receives a single shape and cannot see either volume's physical pose.
 //! Sub-voxel interpolation, rotation, and deformable registration (mutual
 //! information, also `ritk`) extend it; the whole-voxel search here is the
 //! deterministic, analytically verifiable base case (recovering a known applied
@@ -22,7 +22,53 @@ use ritk_registration::classical::translation::{
     self, MeanSquaredDifference, NormalizedCrossCorrelation,
 };
 
-/// Why a translation search produced no displacement.
+/// Failure to register two Helios volumes on a common voxel grid.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RegistrationError {
+    /// The volumes have different dimensions, spacing, origin or orientation.
+    GridMismatch,
+    /// The shared RITK search rejected the input or found no defined score.
+    Kernel(TranslationRegistrationError),
+}
+
+impl std::fmt::Display for RegistrationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::GridMismatch => f.write_str(
+                "translation requires identical grid dimensions, spacing, origin and orientation",
+            ),
+            Self::Kernel(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for RegistrationError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::GridMismatch => None,
+            Self::Kernel(error) => Some(error),
+        }
+    }
+}
+
+fn search<T: GeometryScalar, M: translation::TranslationMetric<T>>(
+    fixed: &Volume<T>,
+    moving: &Volume<T>,
+    max_shift: [usize; 3],
+) -> Result<[isize; 3], RegistrationError> {
+    if fixed.grid() != moving.grid() {
+        return Err(RegistrationError::GridMismatch);
+    }
+    translation::register_translation::<T, M>(
+        fixed.as_slice(),
+        moving.as_slice(),
+        fixed.grid().dims(),
+        max_shift,
+    )
+    .map_err(RegistrationError::Kernel)
+}
+
+/// Why the RITK translation search produced no displacement.
 ///
 /// Re-exported from `ritk-registration`, which owns the search and the checks
 /// that precede it: a shape that does not match the buffers, a search radius that
@@ -36,12 +82,13 @@ pub use ritk_registration::classical::translation::TranslationRegistrationError;
 /// squared difference `mean_v (moving(v) − fixed(v − s))²` over the voxels where
 /// both samples exist. For a `moving` image that is `fixed` translated by `s`,
 /// the minimum (zero) is at exactly that `s` — so `s` is the setup displacement to
-/// correct. `fixed` and `moving` are assumed to share a grid.
+/// correct. `fixed` and `moving` must share a grid.
 ///
 /// # Errors
 ///
-/// [`TranslationRegistrationError::ShapeMismatch`] when the grid dimensions do not
-/// account for both buffers (including a dimension product that overflows),
+/// [`RegistrationError::GridMismatch`] if dimensions, spacing, origin or
+/// orientation differ. Grid equality is exact. Resample to a common grid
+/// before calling if necessary. [`RegistrationError::Kernel`] wraps
 /// [`TranslationRegistrationError::SearchRadiusOverflow`] when a radius exceeds
 /// `isize::MAX`, [`TranslationRegistrationError::NonFiniteInput`] when either
 /// volume holds a NaN or infinite voxel — every candidate cost is then undefined,
@@ -60,13 +107,8 @@ pub fn register_translation<T: GeometryScalar>(
     fixed: &Volume<T>,
     moving: &Volume<T>,
     max_shift: [usize; 3],
-) -> Result<[isize; 3], TranslationRegistrationError> {
-    translation::register_translation::<T, MeanSquaredDifference>(
-        fixed.as_slice(),
-        moving.as_slice(),
-        fixed.grid().dims(),
-        max_shift,
-    )
+) -> Result<[isize; 3], RegistrationError> {
+    search::<T, MeanSquaredDifference>(fixed, moving, max_shift)
 }
 
 /// Normalized-cross-correlation (NCC) variant of [`register_translation`],
@@ -92,13 +134,8 @@ pub fn register_translation_ncc<T: GeometryScalar>(
     fixed: &Volume<T>,
     moving: &Volume<T>,
     max_shift: [usize; 3],
-) -> Result<[isize; 3], TranslationRegistrationError> {
-    translation::register_translation::<T, NormalizedCrossCorrelation>(
-        fixed.as_slice(),
-        moving.as_slice(),
-        fixed.grid().dims(),
-        max_shift,
-    )
+) -> Result<[isize; 3], RegistrationError> {
+    search::<T, NormalizedCrossCorrelation>(fixed, moving, max_shift)
 }
 
 #[cfg(test)]
@@ -294,32 +331,37 @@ mod tests {
         ncc_registration_recovers_a_known_shift::<f64>();
     }
 
-    // ── Delegated-kernel error surface ────────────────────────────────────────
-    //
-    // These pin the checks the `ritk-registration` kernel performs before the
-    // search. They matter because the alternative — scoring a volume that cannot
-    // be scored — returns a plausible-looking displacement, which on an IGRT
-    // couch-shift estimate is a silently wrong correction.
-
     #[test]
-    fn a_volume_that_does_not_match_the_reference_grid_is_reported() {
+    fn both_metrics_reject_incompatible_grids_before_scoring() {
+        use helios_math::{UnitQuaternion, Vector3};
+
         let fixed = bowl(4.0, 4.0);
-        let grid = VoxelGrid::axis_aligned(
-            [5, 5, 1],
-            [Length::from_unit::<Millimeter>(2.0); 3],
-            Point3::new(0.0, 0.0, 0.0),
+        let dims = [9, 9, 1];
+        let spacing = [Length::from_unit::<Millimeter>(2.0); 3];
+        let origin = Point3::new(0.0, 0.0, 0.0);
+        let shifted = Point3::new(0.0, 0.0, 1.0);
+        let mut anisotropic = spacing;
+        anisotropic[1] = Length::from_unit::<Millimeter>(3.0);
+        let rotated = UnitQuaternion::try_from_rotation_columns(
+            Vector3::new(0.0, 1.0, 0.0),
+            Vector3::new(-1.0, 0.0, 0.0),
+            Vector3::new(0.0, 0.0, 1.0),
+            f64::EPSILON * 32.0,
         )
-        .unwrap();
-        let moving = Volume::from_shape_fn(grid, |_| 1.0);
-        assert_eq!(
-            register_translation(&fixed, &moving, [1, 1, 0]),
-            Err(TranslationRegistrationError::ShapeMismatch {
-                dimensions: [9, 9, 1],
-                expected: Some(81),
-                fixed_len: 81,
-                moving_len: 25,
-            })
-        );
+        .expect("quarter turn");
+        for grid in [
+            VoxelGrid::axis_aligned([5, 5, 1], spacing, origin),
+            VoxelGrid::axis_aligned([27, 3, 1], spacing, origin),
+            VoxelGrid::axis_aligned(dims, anisotropic, origin),
+            VoxelGrid::axis_aligned(dims, spacing, shifted),
+            VoxelGrid::oriented(dims, spacing, origin, rotated),
+        ] {
+            // A kernel call would report either a shape error or non-finite input.
+            let moving = Volume::from_shape_fn(grid.expect("valid grid"), |_| f64::NAN);
+            let mismatch = Err(RegistrationError::GridMismatch);
+            assert_eq!(register_translation(&fixed, &moving, [1, 1, 0]), mismatch);
+            assert_eq!(register_translation_ncc(&fixed, &moving, [1, 1, 0]), mismatch);
+        }
     }
 
     #[test]
@@ -331,23 +373,23 @@ mod tests {
         )
         .unwrap();
         // Flat index of voxel (3, 0, 0) in the (i·ny + j)·nz + k layout.
+        let invalid = |buffer| {
+            RegistrationError::Kernel(TranslationRegistrationError::NonFiniteInput {
+                buffer,
+                index: 27,
+            })
+        };
         let poisoned =
             Volume::from_shape_fn(grid, |idx| if idx == [3, 0, 0] { f64::NAN } else { 1.0 });
         assert_eq!(
             register_translation(&poisoned, &poisoned, [1, 1, 0]),
-            Err(TranslationRegistrationError::NonFiniteInput {
-                buffer: "fixed",
-                index: 27,
-            })
+            Err(invalid("fixed"))
         );
         // The moving buffer is checked too, and the label says which one failed.
         let clean = bowl(4.0, 4.0);
         assert_eq!(
             register_translation(&clean, &poisoned, [1, 1, 0]),
-            Err(TranslationRegistrationError::NonFiniteInput {
-                buffer: "moving",
-                index: 27,
-            })
+            Err(invalid("moving"))
         );
     }
 
@@ -360,9 +402,10 @@ mod tests {
         )
         .unwrap();
         let flat = Volume::from_shape_fn(grid, |_| 1.0);
+        let error = TranslationRegistrationError::UndefinedMetric;
         assert_eq!(
             register_translation_ncc(&flat, &flat, [1, 1, 0]),
-            Err(TranslationRegistrationError::UndefinedMetric)
+            Err(RegistrationError::Kernel(error))
         );
     }
 }
