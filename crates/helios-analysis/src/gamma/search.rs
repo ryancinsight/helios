@@ -5,7 +5,7 @@ use helios_domain::{Volume, VoxelGrid};
 use helios_math::{NumericElement, Point3, Scalar};
 use helios_quantities::HeliosError;
 
-use super::numeric::{Denominator, stable_norm};
+use super::numeric::{stable_norm, Denominator};
 
 pub(super) struct GammaSearch<'a, T: Scalar> {
     grid: VoxelGrid<T>,
@@ -66,7 +66,8 @@ impl<'a, T: Scalar> GammaSearch<'a, T> {
     ) -> T {
         let [i, j, k] = index;
         let world = self.grid.voxel_center(i, j, k);
-        if !dose.is_finite() || !world.x.is_finite() || !world.y.is_finite() || !world.z.is_finite() {
+        if !dose.is_finite() || !world.x.is_finite() || !world.y.is_finite() || !world.z.is_finite()
+        {
             return T::infinity();
         }
         let dose_cost = |evaluated: T| denominator.difference(evaluated, dose);

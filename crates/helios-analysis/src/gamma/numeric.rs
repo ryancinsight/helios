@@ -45,8 +45,9 @@ impl<T: Scalar> Denominator<T> {
             return value * self.inverse;
         }
         match value.binary_exponent() {
-            Some(e) => (value.scale_binary(-e) * self.inverse)
-                .scale_binary(e + shift - self.exponent),
+            Some(e) => {
+                (value.scale_binary(-e) * self.inverse).scale_binary(e + shift - self.exponent)
+            }
             None => value,
         }
     }

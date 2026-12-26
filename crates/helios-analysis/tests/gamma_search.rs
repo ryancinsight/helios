@@ -159,7 +159,6 @@ fn unrepresentable_search_radius_returns_an_error() {
     }
 }
 
-
 // Dyadic fixtures have analytically exact normalized dose ratios. They
 // exercise the public API rather than repeating the production scorer.
 fn verify_numeric_range<T: ShippedScalar>(exponent: i32, top_exponent: i32) {
@@ -275,7 +274,6 @@ fn stable_spatial_range_f64() {
     verify_spatial_range::<f64>(700);
 }
 
-
 #[test]
 fn extreme_dose_pass_rate_and_invalid_candidates() {
     let unit = Length::from_unit::<Millimeter>(1.0_f32);
@@ -286,11 +284,19 @@ fn extreme_dose_pass_rate_and_invalid_candidates() {
         for (ratio, expected_rate) in [(1.01, 0.5), (1.06, 0.0)] {
             // A NaN seed must not prevent discovering a finite neighbor, but
             // a distance-to-agreement term of one keeps that neighbor failing.
-            let evaluated = Volume::from_shape_fn(grid, |[i, _, _]| {
-                if i == 0 { scale * ratio } else { f32::NAN }
-            });
-            let expected = f64::from((scale * ratio) - scale)
-                / (f64::from(0.03_f32) * f64::from(scale));
+            let evaluated =
+                Volume::from_shape_fn(
+                    grid,
+                    |[i, _, _]| {
+                        if i == 0 {
+                            scale * ratio
+                        } else {
+                            f32::NAN
+                        }
+                    },
+                );
+            let expected =
+                f64::from((scale * ratio) - scale) / (f64::from(0.03_f32) * f64::from(scale));
             for result in [
                 gamma_index_3d(
                     &reference,
