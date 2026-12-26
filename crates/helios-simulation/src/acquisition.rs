@@ -100,7 +100,7 @@ fn build_projection<T: GeometryScalar + UnitScalar>(
     zero: T,
 ) -> Result<HelicalProjection<T>, TransportError<T>> {
     let gantry_angle_rad = delivery.gantry_angle_rad(projection);
-    let couch_mm = delivery.couch_position_mm(projection);
+    let couch = delivery.couch_position(projection);
 
     // The MVCT central ray is the one-leaf beamlet of the shared fan geometry:
     // `gantry_basis` supplies the axial-plane centre and direction, and a
@@ -110,7 +110,7 @@ fn build_projection<T: GeometryScalar + UnitScalar>(
     let one_leaf = DeliveryFrame {
         projection,
         gantry_angle_rad,
-        couch: couch_mm,
+        couch,
         leaf_fluence: vec![EnergyPerArea::from_base(zero)],
     };
     let optical_depth = beamlet_ray(
@@ -131,7 +131,7 @@ fn build_projection<T: GeometryScalar + UnitScalar>(
     Ok(HelicalProjection {
         projection,
         gantry_angle_rad,
-        couch_mm,
+        couch_mm: couch,
         optical_depth,
         transmission,
     })
