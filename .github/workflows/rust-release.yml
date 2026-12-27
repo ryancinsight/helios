@@ -75,15 +75,15 @@ jobs:
       semver-baseline-source: locked-registry
       cohort-json: >-
         {
-          "helios-analysis": "0.4.0",
-          "helios-domain": "0.3.0",
-          "helios-gpu": "0.3.0",
-          "helios-imaging": "0.4.0",
-          "helios-math": "0.3.0",
-          "helios-physics": "0.3.0",
-          "helios-planning": "0.3.0",
-          "helios-python": "0.3.0",
-          "helios-quantities": "0.3.0",
-          "helios-simulation": "0.3.0",
-          "helios-solver": "0.3.0"
+          "helios-analysis": "0.5.0",
+          "helios-domain": "0.4.0",
+          "helios-gpu": "0.4.0",
+          "helios-imaging": "0.5.0",
+          "helios-math": "0.4.0",
+          "helios-physics": "0.4.0",
+          "helios-planning": "0.4.0",
+          "helios-python": "0.4.0",
+          "helios-quantities": "0.3.1",
+          "helios-simulation": "0.4.0",
+          "helios-solver": "0.4.0"
         }

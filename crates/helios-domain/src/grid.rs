@@ -1,7 +1,10 @@
 //! Voxel-grid geometry: the discrete-index ↔ world/patient coordinate map.
 
-use aequitas::systems::si::{quantities::Length, units::Millimeter};
+use aequitas::systems::si::quantities::Length;
 use eunomia::UnitScalar;
+// Gaia's quantities are those of a newer Aequitas than the rest of Helios uses.
+// Both store the SI base unit, so a length crosses over by its base value.
+use gaia_aequitas::systems::si::{quantities::Length as GaiaLength, units::Millimeter};
 use gaia_cartesian::{CartesianSampling, CartesianSamplingError};
 use helios_math::{Isometry3, Point3, Scalar, Translation3, UnitQuaternion};
 use helios_quantities::HeliosError;
@@ -86,7 +89,11 @@ impl<T: Scalar> VoxelGrid<T> {
     where
         T: UnitScalar,
     {
-        let sampling = CartesianSampling::try_new(dims, spacing).map_err(|error| match error {
+        let sampling = CartesianSampling::try_new(
+            dims,
+            spacing.map(|length| GaiaLength::from_base(length.into_base())),
+        )
+        .map_err(|error| match error {
             CartesianSamplingError::EmptyAxis { axis } => HeliosError::InvalidDomainValue {
                 field: DIM_FIELD[axis],
                 value: 0.0,
@@ -184,7 +191,8 @@ impl<T: Scalar> VoxelGrid<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Isometry3, Length, Point3, Translation3, UnitQuaternion, VoxelGrid};
+    use aequitas::systems::si::units::Millimeter;
     use eunomia::assert_relative_eq;
     use helios_math::ShippedScalar;
     use helios_math::Vector3;

@@ -2,7 +2,7 @@
 name = "helios-quantities"
 description = "Helios foundation layer: typed errors, physical constants, and validating domain newtypes for radiation therapy and imaging."
 edition.workspace = true
-version.workspace = true
+version = "0.3.1"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
