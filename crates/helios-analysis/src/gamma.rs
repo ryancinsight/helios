@@ -22,7 +22,9 @@ use helios_domain::Volume;
 use helios_math::{NumericElement, Scalar};
 use helios_quantities::HeliosError;
 
+mod numeric;
 mod search;
+use numeric::Denominator;
 use search::GammaSearch;
 
 fn require_positive_finite<T: Scalar>(value: T, field: &'static str) -> Result<(), HeliosError> {
@@ -139,20 +141,17 @@ fn gamma_impl<T: Scalar + UnitScalar>(
     }
 
     let search = GammaSearch::new(evaluated, dta_mm, search_radius_mm)?;
-    let inverse_squared_dose = |dose| {
-        let delta = dose_diff_criterion * dose;
-        (delta * delta).recip()
-    };
+    let denominator = |dose| Denominator::new(dose_diff_criterion, dose);
     let result = match norm {
         Norm::Global(dose) => {
-            let inverse = inverse_squared_dose(*dose.as_base());
-            search.evaluate(reference, |_| Some(inverse))
+            let global = denominator(*dose.as_base());
+            search.evaluate(reference, |_| Some(global))
         }
         Norm::Local { cutoff } => search.evaluate(reference, |dose| {
             if dose < *cutoff.as_base() {
                 None
             } else {
-                Some(inverse_squared_dose(dose))
+                Some(denominator(dose))
             }
         }),
     };
