@@ -4,9 +4,9 @@ Helios (Helios-rs) is an **integrator** repository in the Atlas multi-repo stack
 a Cargo workspace that composes the Atlas foundation/infrastructure/domain crates
 into a unified platform for radiation-therapy simulation/planning and radiation
 imaging. Its crates form a **unidirectional, layered** dependency graph.
-Helios uses Horae 0.7, Aequitas 0.11, Eunomia 0.13 and Leto 0.53.
-RITK Registration uses a pinned source revision until the
-registry archive supports these provider versions.
+Helios uses Gaia 0.14, Leto 0.56, Horae 0.9, Aequitas 0.12 and Eunomia 0.13.
+Every provider comes from crates.io. `helios-gpu` takes its layouts from Leto
+0.55, because Hephaestus does.
 
 ## Layering (unidirectional; dependencies point inward/upward only)
 
