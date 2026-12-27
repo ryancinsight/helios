@@ -21,16 +21,17 @@ other libraries are 0.4.0. Upgrade direct dependencies on them together.
   its layouts from Leto 0.55. Voxel positions are unchanged, to the bit.
 - [major] The lengths of `HelicalDelivery` lose their `_mm` suffix, because they are typed
   lengths: `field_width`, `couch_travel_per_rotation`, `couch_position` and
-  `couch_position_at_time` (#299).
+  `couch_position_at_time` (#299). The field named in its errors is now
+  `HelicalDelivery::field_width`.
+- [major] **Behaviour change:** DICOM input uses ritk-dicom 0.10. `load_ct_slice` and
+  `load_ct_series` refuse a file that states the Frame of Reference UID (0020,0052) twice.
+- [major] `helios-imaging` uses ritk-registration 0.61, whose
+  `TranslationRegistrationError` it re-exports. Registration results do not change.
 
 ### Added
 
 - [minor] `HounsfieldUnit` is backed by the `StandardHu` coordinate of Aequitas:
   `coordinate()` returns it and `TryFrom<StandardHu<f64>>` accepts it (#252).
-
-### Changed
-
-- [patch] DICOM input uses ritk-dicom 0.10 and registration uses ritk-registration 0.61.
 
 ## [0.3.0]
 
