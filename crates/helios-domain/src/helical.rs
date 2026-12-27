@@ -34,7 +34,7 @@ use horae::time::StepSize;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HelicalDelivery<T: Scalar> {
     projections_per_rotation: usize,
-    field_width_mm: Length<T>,
+    field_width: Length<T>,
     pitch: Dimensionless<T>,
     gantry_period_s: StepSize<T>,
     start_gantry_angle_rad: Angle<T>,
@@ -46,18 +46,18 @@ impl<T: Scalar + UnitScalar> HelicalDelivery<T> {
     ///
     /// - `projections_per_rotation`: gantry projections per full rotation (51 on
     ///   `TomoTherapy`).
-    /// - `field_width_mm`: jaw opening at isocentre (e.g. 25 mm).
+    /// - `field_width`: jaw opening at isocentre (e.g. 25 mm).
     /// - `pitch`: couch travel per rotation ÷ field width (typically 0.2–0.5).
     /// - `gantry_period_s`: time for one full gantry rotation.
     /// - `start_gantry_angle_rad` / `start_couch_mm`: pose at projection 0.
     ///
     /// # Errors
     /// Returns [`HeliosError::InvalidDomainValue`] if `projections_per_rotation`
-    /// is zero, or any of `field_width_mm`, `pitch`, `gantry_period_s` is
+    /// is zero, or any of `field_width`, `pitch`, `gantry_period_s` is
     /// non-finite or not strictly positive.
     pub fn new(
         projections_per_rotation: usize,
-        field_width_mm: Length<T>,
+        field_width: Length<T>,
         pitch: Dimensionless<T>,
         gantry_period_s: Time<T>,
         start_gantry_angle_rad: Angle<T>,
@@ -72,8 +72,8 @@ impl<T: Scalar + UnitScalar> HelicalDelivery<T> {
         }
         for (value, field) in [
             (
-                field_width_mm.in_unit::<Millimeter>(),
-                "HelicalDelivery::field_width_mm",
+                field_width.in_unit::<Millimeter>(),
+                "HelicalDelivery::field_width",
             ),
             (pitch.into_base(), "HelicalDelivery::pitch"),
         ] {
@@ -103,7 +103,7 @@ impl<T: Scalar + UnitScalar> HelicalDelivery<T> {
         }
         Ok(Self {
             projections_per_rotation,
-            field_width_mm,
+            field_width,
             pitch,
             gantry_period_s,
             start_gantry_angle_rad,
@@ -123,23 +123,24 @@ impl<T: Scalar + UnitScalar> HelicalDelivery<T> {
         self.pitch
     }
 
-    /// Field width at isocentre (mm).
+    /// Field width at isocentre (canonical SI length in metres).
     #[must_use]
-    pub fn field_width_mm(&self) -> Length<T> {
-        self.field_width_mm
+    pub fn field_width(&self) -> Length<T> {
+        self.field_width
     }
 
-    /// Couch travel per full gantry rotation (mm): `pitch · field_width`.
+    /// Couch travel per full gantry rotation (canonical SI length in metres):
+    /// `pitch · field_width`.
     #[must_use]
-    pub fn couch_travel_per_rotation_mm(&self) -> Length<T> {
-        Length::from_base(self.pitch.into_base() * self.field_width_mm.into_base())
+    pub fn couch_travel_per_rotation(&self) -> Length<T> {
+        Length::from_base(self.pitch.into_base() * self.field_width.into_base())
     }
 
     /// Couch advance per projection (mm).
     #[must_use]
     pub fn couch_advance_per_projection_mm(&self) -> Length<T> {
         Length::from_base(
-            self.couch_travel_per_rotation_mm().into_base()
+            self.couch_travel_per_rotation().into_base()
                 * self.projections_per_rotation_recip().into_base(),
         )
     }
@@ -148,7 +149,7 @@ impl<T: Scalar + UnitScalar> HelicalDelivery<T> {
     #[must_use]
     pub fn couch_velocity_mm_per_s(&self) -> Velocity<T> {
         Velocity::from_base(
-            self.couch_travel_per_rotation_mm().into_base()
+            self.couch_travel_per_rotation().into_base()
                 / self.gantry_period_s.as_time().into_base(),
         )
     }
@@ -173,9 +174,9 @@ impl<T: Scalar + UnitScalar> HelicalDelivery<T> {
         Angle::from_base(angle - T::TAU * turns)
     }
 
-    /// Couch position (mm) at a projection index.
+    /// Couch position (canonical SI length in metres) at a projection index.
     #[must_use]
-    pub fn couch_position_mm(&self, projection: usize) -> Length<T> {
+    pub fn couch_position(&self, projection: usize) -> Length<T> {
         Length::from_base(
             self.start_couch_mm.into_base()
                 + T::from_f64(projection as f64)
@@ -203,9 +204,9 @@ impl<T: Scalar + UnitScalar> HelicalDelivery<T> {
         )
     }
 
-    /// Couch position (mm) at continuous time `t` (s).
+    /// Couch position (canonical SI length in metres) at continuous time `t`.
     #[must_use]
-    pub fn couch_position_at_time_mm(&self, t: Time<T>) -> Length<T> {
+    pub fn couch_position_at_time(&self, t: Time<T>) -> Length<T> {
         Length::from_base(
             self.start_couch_mm.into_base()
                 + self.couch_velocity_mm_per_s().into_base() * t.into_base(),
@@ -290,14 +291,14 @@ mod tests {
         let d = delivery();
         // couch travel per rotation ÷ field width == pitch.
         assert_relative_eq!(
-            d.couch_travel_per_rotation_mm().in_unit::<Millimeter>()
-                / d.field_width_mm().in_unit::<Millimeter>(),
+            d.couch_travel_per_rotation().in_unit::<Millimeter>()
+                / d.field_width().in_unit::<Millimeter>(),
             d.pitch().into_base(),
             epsilon = 1e-15
         );
         // pitch 0.4 × 25 mm = 10 mm per rotation.
         assert_relative_eq!(
-            d.couch_travel_per_rotation_mm().in_unit::<Millimeter>(),
+            d.couch_travel_per_rotation().in_unit::<Millimeter>(),
             10.0,
             epsilon = 1e-13
         );
@@ -321,13 +322,13 @@ mod tests {
         );
         // Couch advanced by exactly one rotation's travel.
         assert_relative_eq!(
-            d.couch_position_mm(ppr).in_unit::<Millimeter>()
-                - d.couch_position_mm(0).in_unit::<Millimeter>(),
-            d.couch_travel_per_rotation_mm().in_unit::<Millimeter>(),
+            d.couch_position(ppr).in_unit::<Millimeter>()
+                - d.couch_position(0).in_unit::<Millimeter>(),
+            d.couch_travel_per_rotation().in_unit::<Millimeter>(),
             epsilon = 1e-12
         );
         assert_relative_eq!(
-            d.couch_position_mm(ppr).in_unit::<Millimeter>(),
+            d.couch_position(ppr).in_unit::<Millimeter>(),
             10.0,
             epsilon = 1e-12
         );
@@ -364,8 +365,8 @@ mod tests {
                 epsilon = 1e-12
             );
             assert_relative_eq!(
-                d.couch_position_mm(p).in_unit::<Millimeter>(),
-                d.couch_position_at_time_mm(t).in_unit::<Millimeter>(),
+                d.couch_position(p).in_unit::<Millimeter>(),
+                d.couch_position_at_time(t).in_unit::<Millimeter>(),
                 epsilon = 1e-12
             );
         }
@@ -376,9 +377,9 @@ mod tests {
     #[test]
     fn couch_advance_is_monotonic() {
         let d = delivery();
-        let mut prev = d.couch_position_mm(0).in_unit::<Millimeter>();
+        let mut prev = d.couch_position(0).in_unit::<Millimeter>();
         for p in 1..200 {
-            let z = d.couch_position_mm(p).in_unit::<Millimeter>();
+            let z = d.couch_position(p).in_unit::<Millimeter>();
             assert!(z > prev, "couch must advance monotonically");
             prev = z;
         }
@@ -407,9 +408,7 @@ mod tests {
 
         // Pitch 0.4 over a 25 mm field advances the couch 10 mm per rotation.
         assert_relative_eq!(
-            delivery
-                .couch_travel_per_rotation_mm()
-                .in_unit::<Millimeter>(),
+            delivery.couch_travel_per_rotation().in_unit::<Millimeter>(),
             T::from_f64(10.0),
             max_relative = tolerance
         );

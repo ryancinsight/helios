@@ -52,7 +52,7 @@ pub fn simulate_helical_delivery<T: Scalar + UnitScalar>(
         .map(|p| DeliveryFrame {
             projection: p,
             gantry_angle_rad: delivery.gantry_angle_rad(p),
-            couch: delivery.couch_position_mm(p),
+            couch: delivery.couch_position(p),
             leaf_fluence: effective[p * leaves..(p + 1) * leaves]
                 .iter()
                 .copied()
@@ -166,7 +166,7 @@ mod tests {
             );
             assert_relative_eq!(
                 frame.couch.in_unit::<Millimeter>(),
-                del.couch_position_mm(p).in_unit::<Millimeter>(),
+                del.couch_position(p).in_unit::<Millimeter>(),
                 epsilon = 1e-12
             );
             assert_eq!(frame.leaf_fluence.len(), 4);
