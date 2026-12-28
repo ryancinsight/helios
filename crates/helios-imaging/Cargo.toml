@@ -23,7 +23,7 @@ hyperion = { workspace = true }
 # IGRT translation registration: the exhaustive integer-voxel search and its
 # metric policies live in the provider, not here (H-113).
 ritk-registration = { workspace = true }
-tyche-core = { workspace = true }
+tyche-core = { workspace = true, features = ["hermes"] }
 
 [dev-dependencies]
 # Examples and benches install the program allocator (ADR 0018).

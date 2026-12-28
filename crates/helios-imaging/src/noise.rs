@@ -21,7 +21,7 @@ use aequitas::systems::si::quantities::Dimensionless;
 use helios_math::GeometryScalar;
 use helios_solver::transmission_of;
 use hyperion::TransportError;
-use tyche_core::{Seed, SplitMix64, StandardNormal};
+use tyche_core::{HermesSampler, Seed, SplitMix64};
 
 /// Add MVCT quantum noise to a sinogram of line integrals `τ`, returning the
 /// noise-perturbed sinogram.
@@ -47,18 +47,19 @@ pub fn add_quantum_noise<T: GeometryScalar + eunomia::UnitScalar>(
     seed: u64,
 ) -> Result<Sinogram<T>, TransportError<f64>> {
     let seed = Seed::new(seed);
-    let mut sample_index = 0_u64;
-    let (angle_count, offset_count) = sinogram.dims();
-    let mut readings = Vec::with_capacity(angle_count * offset_count);
-    for angle in 0..angle_count {
-        for offset in 0..offset_count {
-            let transmission = transmission_of(Dimensionless::from_base(
-                sinogram.get(angle, offset).to_f64(),
-            ))?
-            .into_base();
+    // One consecutive Tyche sample per row-major reading, always draw zero.
+    // Keep scratch independent of both projection dimensions.
+    let mut normals = [0.0; 128];
+    let mut readings = Vec::with_capacity(sinogram.readings().len());
+    for block in sinogram.readings().chunks(normals.len()) {
+        let first = readings.len() as u64;
+        let draws = &mut normals[..block.len()];
+        HermesSampler::<f64, SplitMix64>::fill_normal(seed, first, 0, draws)
+            .expect("sample indices are bounded by the sinogram slice length");
+        for (&depth, &gaussian) in block.iter().zip(draws.iter()) {
+            let transmission =
+                transmission_of(Dimensionless::from_base(depth.to_f64()))?.into_base();
             let expected = photons_per_ray * transmission;
-            let gaussian = StandardNormal::<f64, SplitMix64>::at(seed, sample_index, 0);
-            sample_index = sample_index.wrapping_add(1);
             let noisy = expected + expected.sqrt() * gaussian;
             let counts = noisy.max(1.0);
             readings.push(<T as GeometryScalar>::from_f64(
@@ -82,6 +83,35 @@ mod tests {
         units::{Millimeter, Radian},
     };
     use helios_math::ShippedScalar;
+
+    #[test]
+    fn row_major_noise_matches_scalar_across_blocks_and_tails() {
+        let offsets = (0..91)
+            .map(|i| Length::from_unit::<Millimeter>(f64::from(i)))
+            .collect();
+        let angles = (0..3)
+            .map(|i| Angle::from_unit::<Radian>(f64::from(i)))
+            .collect();
+        let clean = Sinogram::from_readings(
+            angles,
+            offsets,
+            (0..273).map(|i| f64::from(i) / 128.0).collect(),
+        )
+        .expect("valid sinogram");
+        for seed in [0, 42, u64::MAX] {
+            let noisy = add_quantum_noise(&clean, 1e4, seed).expect("valid depths");
+            for (i, &reading) in noisy.readings().iter().enumerate() {
+                let expected = 1e4
+                    * transmission_of(Dimensionless::from_base(clean.get(i / 91, i % 91)))
+                        .expect("valid depth")
+                        .into_base();
+                let z =
+                    tyche_core::StandardNormal::<f64, SplitMix64>::at(Seed::new(seed), i as u64, 0);
+                let reference = -((expected + expected.sqrt() * z).max(1.0) / 1e4).ln();
+                assert_eq!(reading.to_bits(), reference.to_bits());
+            }
+        }
+    }
 
     // Constant-τ sinogram of `n` readings (1 angle × n offsets), for statistics.
     fn constant_sinogram(tau: f64, n: usize) -> Sinogram<f64> {
