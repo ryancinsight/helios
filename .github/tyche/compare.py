@@ -26,6 +26,7 @@ version = "0.0.0"
 name = "replay"
 path = "main.rs"
 [dependencies]
+tyche-core = "={version}"
 mnemosyne = {{ package = "mnemosyne-memory", version = "=0.12.0", default-features = false }}
 helios-imaging = {{ path = "{root.as_posix()}/crates/helios-imaging" }}
 aequitas = {{ version = "0.12.0", default-features = false, features = ["std"] }}
@@ -37,6 +38,11 @@ aequitas = {{ version = "0.12.0", default-features = false, features = ["std"] }
                for p in resolved["package"])
     bins.append(work / "target/release" / ("replay.exe" if os.name == "nt" else "replay"))
 
+# The final logarithm may round differently across platform math libraries.
+# Compare its inputs separately so host-specific rounding cannot hide drift.
+draws = [subprocess.check_output([exe, "draws"]) for exe in bins]
+assert draws[0] and draws[0] == draws[1], "seeded normal stream changed"
+print("normal SHA256", hashlib.sha256(draws[0]).hexdigest())
 payloads = [subprocess.check_output([exe, "samples"]) for exe in bins]
 assert payloads[0] and payloads[0] == payloads[1], "seeded output changed"
 print("replay bytes and SHA256", len(payloads[0]), hashlib.sha256(payloads[0]).hexdigest())

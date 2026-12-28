@@ -13,6 +13,17 @@ use helios_imaging::{Sinogram, add_quantum_noise};
 fn main() {
     const ROWS: usize = 257;
     const COLS: usize = 511;
+    if std::env::args().nth(1).as_deref() == Some("draws") {
+        use tyche_core::{Seed, SplitMix64, StandardNormal};
+        let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+        for seed in [0, 42, u64::MAX] {
+            for index in 0..ROWS * COLS {
+                let z = StandardNormal::<f64, SplitMix64>::at(Seed::new(seed), index as u64, 0);
+                out.write_all(&z.to_le_bytes()).unwrap();
+            }
+        }
+        return;
+    }
     let input = Sinogram::from_readings(
         (0..ROWS)
             .map(|i| Angle::from_unit::<Radian>(i as f64 / 100.0))

@@ -21,7 +21,7 @@ use aequitas::systems::si::quantities::Dimensionless;
 use helios_math::GeometryScalar;
 use helios_solver::transmission_of;
 use hyperion::TransportError;
-use tyche_core::{HermesSampler, Seed, SplitMix64};
+use tyche_core::{Seed, SplitMix64, StandardNormal};
 
 /// Add MVCT quantum noise to a sinogram of line integrals `τ`, returning the
 /// noise-perturbed sinogram.
@@ -47,25 +47,18 @@ pub fn add_quantum_noise<T: GeometryScalar + eunomia::UnitScalar>(
     seed: u64,
 ) -> Result<Sinogram<T>, TransportError<f64>> {
     let seed = Seed::new(seed);
-    // One consecutive Tyche sample per row-major reading, always draw zero.
-    // Keep scratch independent of both projection dimensions.
-    let mut normals = [0.0; 128];
+    // Keep each draw fused with the photon transform. Staging a block
+    // of Gaussians adds scratch traffic and breaks up this pipeline.
     let mut readings = Vec::with_capacity(sinogram.readings().len());
-    for block in sinogram.readings().chunks(normals.len()) {
-        let first = readings.len() as u64;
-        let draws = &mut normals[..block.len()];
-        HermesSampler::<f64, SplitMix64>::fill_normal(seed, first, 0, draws)
-            .expect("sample indices are bounded by the sinogram slice length");
-        for (&depth, &gaussian) in block.iter().zip(draws.iter()) {
-            let transmission =
-                transmission_of(Dimensionless::from_base(depth.to_f64()))?.into_base();
-            let expected = photons_per_ray * transmission;
-            let noisy = expected + expected.sqrt() * gaussian;
-            let counts = noisy.max(1.0);
-            readings.push(<T as GeometryScalar>::from_f64(
-                -(counts / photons_per_ray).ln(),
-            ));
-        }
+    for (sample, &depth) in (0_u64..).zip(sinogram.readings()) {
+        let transmission = transmission_of(Dimensionless::from_base(depth.to_f64()))?.into_base();
+        let expected = photons_per_ray * transmission;
+        let gaussian = StandardNormal::<f64, SplitMix64>::at(seed, sample, 0);
+        let noisy = expected + expected.sqrt() * gaussian;
+        let counts = noisy.max(1.0);
+        readings.push(<T as GeometryScalar>::from_f64(
+            -(counts / photons_per_ray).ln(),
+        ));
     }
     Ok(Sinogram::from_readings(
         sinogram.angles().to_vec(),
@@ -85,7 +78,7 @@ mod tests {
     use helios_math::ShippedScalar;
 
     #[test]
-    fn row_major_noise_matches_scalar_across_blocks_and_tails() {
+    fn row_major_noise_matches_scalar_across_angle_boundaries() {
         let offsets = (0..91)
             .map(|i| Length::from_unit::<Millimeter>(f64::from(i)))
             .collect();
