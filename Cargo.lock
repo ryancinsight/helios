@@ -933,9 +933,9 @@ dependencies = [
 
 [[package]]
 name = "eunomia"
-version = "0.13.17"
+version = "0.13.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "007182c12437180916156935d46aaa1dbc67aa6335a4e5f7545ccf62495108b4"
+checksum = "66b927aee7e1ebe3a99fe9de2bce11520de8fe940a06a486f8f7331e01534608"
 dependencies = [
  "bytemuck",
  "eunomia-derive",
@@ -1228,7 +1228,7 @@ dependencies = [
 
 [[package]]
 name = "helios-analysis"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "aequitas 0.12.0",
  "asclepius",
@@ -1244,7 +1244,7 @@ dependencies = [
 
 [[package]]
 name = "helios-domain"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.12.0",
  "aequitas 0.14.1",
@@ -1266,7 +1266,7 @@ dependencies = [
 
 [[package]]
 name = "helios-gpu"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.12.0",
  "criterion",
@@ -1285,7 +1285,7 @@ dependencies = [
 
 [[package]]
 name = "helios-imaging"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "aequitas 0.12.0",
  "apollo-fft",
@@ -1304,7 +1304,7 @@ dependencies = [
 
 [[package]]
 name = "helios-math"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "eunomia",
  "gaia-mesh 0.14.0",
@@ -1314,7 +1314,7 @@ dependencies = [
 
 [[package]]
 name = "helios-physics"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.12.0",
  "eunomia",
@@ -1328,7 +1328,7 @@ dependencies = [
 
 [[package]]
 name = "helios-planning"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.12.0",
  "asclepius",
@@ -1346,7 +1346,7 @@ dependencies = [
 
 [[package]]
 name = "helios-python"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.12.0",
  "helios-physics",
@@ -1369,7 +1369,7 @@ dependencies = [
 
 [[package]]
 name = "helios-simulation"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.12.0",
  "eunomia",
@@ -1390,7 +1390,7 @@ dependencies = [
 
 [[package]]
 name = "helios-solver"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.12.0",
  "criterion",
