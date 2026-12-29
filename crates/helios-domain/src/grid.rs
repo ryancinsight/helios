@@ -4,7 +4,7 @@ use aequitas::systems::si::quantities::Length;
 use eunomia::UnitScalar;
 // Gaia's quantities are those of a newer Aequitas than the rest of Helios uses.
 // Both store the SI base unit, so a length crosses over by its base value.
-use gaia_aequitas::systems::si::{quantities::Length as GaiaLength, units::Millimeter};
+use aequitas::systems::si::{quantities::Length as GaiaLength, units::Millimeter};
 use gaia_cartesian::{CartesianSampling, CartesianSamplingError};
 use helios_math::{Isometry3, Point3, Scalar, Translation3, UnitQuaternion};
 use helios_quantities::HeliosError;

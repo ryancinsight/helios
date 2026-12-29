@@ -2,7 +2,7 @@
 name = "helios-domain"
 description = "Helios domain layer: patient/imaging voxel-grid geometry and dense scalar volumes (CT/MVCT) with trilinear sampling."
 edition.workspace = true
-version = "0.4.1"
+version = "0.5.0"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -14,7 +14,6 @@ workspace = true
 [dependencies]
 aequitas = { workspace = true }
 eunomia = { workspace = true }
-gaia-aequitas = { workspace = true }
 gaia-cartesian = { workspace = true }
 helios-quantities = { workspace = true }
 helios-math = { workspace = true, features = ["geometry"] }
