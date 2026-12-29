@@ -75,6 +75,7 @@ jobs:
       semver-baseline-source: locked-registry
       cohort-json: >-
         {
+          "helios-allocator": "0.2.0",
           "helios-analysis": "0.6.0",
           "helios-domain": "0.5.0",
           "helios-gpu": "0.5.0",
