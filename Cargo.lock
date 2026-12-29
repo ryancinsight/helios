@@ -1402,7 +1402,7 @@ dependencies = [
 
 [[package]]
 name = "helios-analysis"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aequitas 0.14.4",
  "asclepius",
@@ -1418,7 +1418,7 @@ dependencies = [
 
 [[package]]
 name = "helios-domain"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aequitas 0.14.4",
  "consus-core",
@@ -1439,7 +1439,7 @@ dependencies = [
 
 [[package]]
 name = "helios-gpu"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aequitas 0.14.4",
  "criterion",
@@ -1458,7 +1458,7 @@ dependencies = [
 
 [[package]]
 name = "helios-imaging"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aequitas 0.14.4",
  "apollo-fft 0.35.0",
@@ -1477,7 +1477,7 @@ dependencies = [
 
 [[package]]
 name = "helios-math"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "eunomia 0.14.1",
  "gaia-mesh 0.16.2",
@@ -1487,7 +1487,7 @@ dependencies = [
 
 [[package]]
 name = "helios-physics"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aequitas 0.14.4",
  "eunomia 0.14.1",
@@ -1501,7 +1501,7 @@ dependencies = [
 
 [[package]]
 name = "helios-planning"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aequitas 0.14.4",
  "asclepius",
@@ -1519,7 +1519,7 @@ dependencies = [
 
 [[package]]
 name = "helios-python"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aequitas 0.14.4",
  "helios-physics",
@@ -1542,7 +1542,7 @@ dependencies = [
 
 [[package]]
 name = "helios-simulation"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aequitas 0.14.4",
  "eunomia 0.14.1",
@@ -1563,7 +1563,7 @@ dependencies = [
 
 [[package]]
 name = "helios-solver"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aequitas 0.14.4",
  "criterion",
