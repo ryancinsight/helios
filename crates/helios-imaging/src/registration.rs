@@ -16,8 +16,9 @@
 //! deterministic, analytically verifiable base case (recovering a known applied
 //! shift exactly).
 
+use core::any::TypeId;
 use helios_domain::Volume;
-use helios_math::GeometryScalar;
+use helios_math::{FloatElement, GeometryScalar};
 use ritk_registration::classical::translation::{
     self, MeanSquaredDifference, NormalizedCrossCorrelation,
 };
@@ -51,21 +52,51 @@ impl std::error::Error for RegistrationError {
     }
 }
 
-fn search<T: GeometryScalar, M: translation::TranslationMetric<T>>(
+fn search<T, M>(
     fixed: &Volume<T>,
     moving: &Volume<T>,
     max_shift: [usize; 3],
-) -> Result<[isize; 3], RegistrationError> {
+) -> Result<[isize; 3], RegistrationError>
+where
+    T: GeometryScalar,
+    M: translation::TranslationMetric<f32> + translation::TranslationMetric<f64>,
+{
     if fixed.grid() != moving.grid() {
         return Err(RegistrationError::GridMismatch);
     }
-    translation::register_translation::<T, M>(
-        fixed.as_slice(),
-        moving.as_slice(),
-        fixed.grid().dims(),
-        max_shift,
-    )
-    .map_err(RegistrationError::Kernel)
+    let dims = fixed.grid().dims();
+    // Bridge eunomia 0.14 GeometryScalar to ritk-registration 0.61 (eunomia 0.13)
+    // until ritk-registration publishes on eunomia 0.14.1.
+    if TypeId::of::<T>() == TypeId::of::<f32>() {
+        let f: Vec<f32> = fixed
+            .as_slice()
+            .iter()
+            .copied()
+            .map(<T as FloatElement>::to_f32)
+            .collect();
+        let m: Vec<f32> = moving
+            .as_slice()
+            .iter()
+            .copied()
+            .map(<T as FloatElement>::to_f32)
+            .collect();
+        return translation::register_translation::<f32, M>(&f, &m, dims, max_shift)
+            .map_err(RegistrationError::Kernel);
+    }
+    let f: Vec<f64> = fixed
+        .as_slice()
+        .iter()
+        .copied()
+        .map(<T as eunomia::NumericElement>::to_f64)
+        .collect();
+    let m: Vec<f64> = moving
+        .as_slice()
+        .iter()
+        .copied()
+        .map(<T as eunomia::NumericElement>::to_f64)
+        .collect();
+    translation::register_translation::<f64, M>(&f, &m, dims, max_shift)
+        .map_err(RegistrationError::Kernel)
 }
 
 /// Why the RITK translation search produced no displacement.
