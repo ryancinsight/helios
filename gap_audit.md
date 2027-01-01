@@ -4,6 +4,10 @@
 
 # Helios Gap Audit
 
+## Top-level figures
+
+- [patch] Verify top-level SVG files and full manifest digests in the book CI command ([#280](https://github.com/ryancinsight/helios/issues/280)). The architecture schematic had 2,654 bytes against 2,643 in the old manifest. Chapter graphics remain outside this check.
+
 ## Radiation segment units
 
 The two deposition paths separately reconstructed voxel attenuation and distance. Both now convert file units at input and pass quantities to the same optical-depth law. The uniform-slab test counts seven non-accumulation roundings per segment after removal of the intermediate centimetre conversion.

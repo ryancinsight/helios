@@ -1,5 +1,7 @@
 # Helios Backlog (strategic board)
 
+- [patch] Verify top-level SVG files and full manifest digests in the book CI command ([#280](https://github.com/ryancinsight/helios/issues/280)). Follow up separately on chapter coverage and regeneration.
+
 - [patch] Check migration rule updates against [Atlas #953](https://github.com/ryancinsight/atlas/issues/953) before changing allowlists.
 
 [Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
@@ -209,7 +211,7 @@ H-117).
 
 | ID | Item | Class | Status | Owner | Scope |
 |----|------|-------|--------|-------|-------|
-| H-110 | Re-ground the book's factual claims against the tree and prevent recurrence. | [patch] | todo | — | `docs/book/**`, `xtask/src/check_figures.rs`; milestone: M-book. |
+| H-110 | Re-ground the book's factual claims against the tree and prevent recurrence. | [patch] | todo | — | `docs/book/**`, `xtask/src/figures/links.rs`; milestone: M-book. |
 | H-111 | Make the mdBook sample gate non-vacuous. | [patch] | todo | — | `docs/book/**`, `.github/workflows/{ci,book-pages}.yml`; milestone: M-book. |
 | H-112 | Establish a reference-engine or published-benchmark dose validation tier (G-16 closure path). | [major] | todo | — | `crates/helios-{solver,simulation,analysis}/**`, `validation_reports/**`; milestone: M-dose-engine. |
 | H-113 | Resolve the declared-but-unconsumed Atlas provider set. Both Helios-local substitutions are resolved: the `apollo-fft` half (the FBP ramp filter now transforms in the frequency domain) and the `ritk-registration` half (IGRT translation registration now delegates to the provider). | [arch] [minor] | in-progress | — | `Cargo.toml`, `crates/helios-imaging/**`; milestone: M-imaging. |
@@ -382,14 +384,13 @@ H-117).
 - **Scope:** delete or re-home the 12 unreferenced SVGs under
   `docs/book/figures/ch23`-`ch34` (a removed "Atlas migration" part); renumber
   `ch35`/`ch36`/`ch37` and their captions to chapters 23/24/25; extend
-  `xtask/src/check_figures.rs` to scan chapter and example bodies, not only
+  `xtask/src/figures/links.rs` to scan chapter and example bodies, not only
   `SUMMARY.md` and `README.md`; reconcile `FIGURE_SPECS` (7 entries) with the 59
   committed chapter and appendix SVGs. **Non-goals:** redesigning the figures.
 - **Acceptance oracle:** `cargo run -p xtask -- check-figures` reports zero
   orphan assets and zero orphan references across all book sources, and exits
   non-zero when a figure file is deleted without removing its reference.
-- **Related decision to record:** `xtask/src/prebook.rs:12-15` declares the
-  figure set `HandAuthored`. Data-bearing figures are required to be
+- **Related decision to record:** The catalog describes hand-authored figures. Data-bearing figures are required to be
   regenerated from the data by committed code; schematic diagrams are not.
   Split the two kinds in `FIGURE_SPECS` and state which rule each follows.
 - **Dependencies:** none.

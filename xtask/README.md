@@ -1,22 +1,25 @@
 # xtask — helios mdbook automation
 
 Build + validation automation for the `helios/docs/book/` mdbook. Sources:
-`src/{prebook,check_figures,migration_audit}.rs`. Run via
+`src/{prebook,figures,migration_audit}.rs`. Run via
 `cargo run -p xtask -- <subcommand>` or `cargo xtask <subcommand>` (cargo
 alias).
 
 ## `cargo xtask prebook`
 
-Verify + SHA-256-hash the deterministic figure set committed at
-`docs/book/figures/` into `MANIFEST.json`. The manifest is
-byte-deterministic across repeated runs on unchanged inputs (CI evidence
-chain). Source: `src/prebook.rs`.
+Run `cargo xtask prebook` to regenerate `docs/book/figures/MANIFEST.json`
+in catalog order. Each entry records its byte count and full SHA-256 digest
+in `sha256`, replacing `sha256_16`. Use `cargo xtask prebook --check` for a
+read-only comparison. Neither command runs examples.
 
 ## `cargo xtask check-figures`
 
-SSOT drift verification between `docs/book/SUMMARY.md` +
-`docs/book/README.md` figure links and the canonical `FIGURE_SPECS` list
-in `src/prebook.rs`. Source: `src/check_figures.rs`.
+The CI command checks the top-level SVG inventory and manifest before
+comparing the catalog with both book indexes. Missing files, undeclared
+SVGs, duplicate declarations, nonregular SVG entries and stale manifests
+return a nonzero exit status. Chapter subdirectories are separate.
+[Atlas #953](https://github.com/ryancinsight/atlas/issues/953) owns the
+shared implementation in `src/figures.rs` and `src/figures/`.
 
 ### What it checks
 
@@ -38,7 +41,7 @@ links, not in inline code.
 
 - Before any PR that adds or removes a figure link in `SUMMARY.md` /
   `README.md`, or a `FigureSpec` entry in `src/prebook.rs`.
-- As part of CI on every PR (recommended wiring; not yet committed).
+- The CI book figure job runs this check.
 
 ### Exit codes
 
@@ -71,13 +74,13 @@ entry has:
 ```rust
 pub struct FigureSpec {
     pub name: &'static str,                // e.g. "photon_attenuation_depth.svg"
-    pub source_example: Option<ExampleRef>, // (crate_name, example_name) that generates the figure
+    pub source_example: Option<ExampleRef>, // (crate_name, example_name) cited by the catalog
     pub summary: &'static str,             // one-line description
 }
 ```
 
 `FIGURE_SPECS` is the single source of truth for the committed figure
-set: every committed SVG under `docs/book/figures/` must be listed
+set: every top-level SVG under `docs/book/figures/` must be listed
 here, and every entry here must be linked from `SUMMARY.md` or
 `README.md`. The `check-figures` subcommand enforces that contract.
 
@@ -87,8 +90,7 @@ here, and every entry here must be linked from `SUMMARY.md` or
 2. Commit the SVG under `docs/book/figures/<name>.svg`.
 3. Link it from `docs/book/SUMMARY.md` (chapter entry) or
    `docs/book/README.md` (figure index).
-4. Run `cargo xtask check-figures` to confirm SSOT; run `cargo xtask
-   prebook` to regenerate `MANIFEST.json` with the new SHA-256 entry.
+4. Run `cargo xtask prebook`, review the manifest diff and run `cargo xtask check-figures`.
 
 ## Other commands
 
@@ -105,8 +107,8 @@ helios/xtask/
 ├── README.md                       # this file
 ├── src/
 │   ├── main.rs                     # subcommand enum + dispatch
-│   ├── prebook.rs                  # FIGURE_SPECS + prebook + MANIFEST.json
-│   ├── check_figures.rs            # SSOT drift lint
+│   ├── prebook.rs                  # local FIGURE_SPECS
+│   ├── figures.rs                  # manifest and link checks
 │   └── migration_audit.rs          # legacy surface scanner
 ├── burn_surface.allowlist          # tracked
 └── legacy_surface.allowlist        # tracked
