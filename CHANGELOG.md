@@ -7,6 +7,16 @@ under a Breaking subsection.
 
 ## Unreleased
 
+## helios-planning 0.7.0 and helios-allocator 0.2.1 (unreleased)
+
+### Changed
+
+- [minor] Use Memory's allocator-bound aligned storage for packed influence
+  matrices and the temporary dose and gradient buffers (#316, #317).
+  The input vector is consumed once. Returned vectors keep their caller-visible
+  ownership. The program allocator selects the same Memory version.
+
+
 ## [0.4.0] - 2026-12-27
 
 `helios-analysis` and `helios-imaging` are 0.5.0, `helios-quantities` is 0.3.1, and the

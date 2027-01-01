@@ -3,7 +3,7 @@
 use crate::optimize::DoseInfluence;
 use helios_math::{NumericElement, Scalar};
 use helios_quantities::HeliosError;
-use mnemosyne_arena::ScratchElement;
+use mnemosyne::ScratchElement;
 
 const LIPSCHITZ_POWER_ITERS: usize = 32;
 

@@ -1,5 +1,13 @@
 # Helios Backlog (strategic board)
 
+## Planning storage [minor]
+
+The planning and allocator crates select one Memory version. Resolve the
+remaining older providers in the optional autodiff graph upstream before
+publishing. Keep the public vector boundary visible in allocation counts
+(#316, #317 and ryancinsight/atlas#1050).
+
+
 [Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
 
 

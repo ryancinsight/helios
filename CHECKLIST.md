@@ -1,5 +1,12 @@
 # Helios Checklist (tactical)
 
+## helios-planning 0.7.0 and helios-allocator 0.2.1
+
+- [x] [minor] Match the packed matrix allocation with release from another thread (#316).
+- [x] [patch] Verify scratch release on success, invalid steps and failed estimation (#317).
+- [ ] [minor] Resolve the published provider family across all features and verify packaged consumers before release.
+
+
 [Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
 
 
