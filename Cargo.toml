@@ -23,7 +23,7 @@ resolver = "2"
 
 [workspace.package]
 edition = "2021"
-version = "0.6.0"
+version = "0.6.1"
 license = "MIT OR Apache-2.0"
 authors = ["Ryan Clanton <ryanclanton@outlook.com>"]
 repository = "https://github.com/ryancinsight/helios"
@@ -80,15 +80,15 @@ print_stderr = "deny"
 #    growth triggers — no speculative empty-crate scaffolding). ──
 helios-quantities = { path = "crates/helios-quantities", version = "0.4.0" }
 helios-allocator = { path = "crates/helios-allocator", version = "0.2.0" }
-helios-math = { path = "crates/helios-math", version = "0.6.0", default-features = false }
-helios-domain = { path = "crates/helios-domain", version = "0.6.0" }
-helios-physics = { path = "crates/helios-physics", version = "0.6.0", default-features = false }
-helios-solver = { path = "crates/helios-solver", version = "0.6.0" }
-helios-analysis = { path = "crates/helios-analysis", version = "0.7.0" }
-helios-gpu = { path = "crates/helios-gpu", version = "0.6.0" }
-helios-simulation = { path = "crates/helios-simulation", version = "0.6.0" }
-helios-imaging = { path = "crates/helios-imaging", version = "0.7.0" }
-helios-planning = { path = "crates/helios-planning", version = "0.6.0", default-features = false }
+helios-math = { path = "crates/helios-math", version = "0.6.1", default-features = false }
+helios-domain = { path = "crates/helios-domain", version = "0.6.1" }
+helios-physics = { path = "crates/helios-physics", version = "0.6.1", default-features = false }
+helios-solver = { path = "crates/helios-solver", version = "0.6.1" }
+helios-analysis = { path = "crates/helios-analysis", version = "0.7.1" }
+helios-gpu = { path = "crates/helios-gpu", version = "0.6.1" }
+helios-simulation = { path = "crates/helios-simulation", version = "0.6.1" }
+helios-imaging = { path = "crates/helios-imaging", version = "0.7.1" }
+helios-planning = { path = "crates/helios-planning", version = "0.6.1", default-features = false }
 
 # External foundation crates use the workspace toolchain and crates.io.
 thiserror = "2.0"
@@ -132,7 +132,7 @@ consus-io = { version = "0.5.0", features = ["std"] }
 aequitas = { version = "0.14.4", default-features = false, features = ["std"] }
 proteus = { package = "proteus-mat", version = "0.8.3" }
 hyperion = { package = "hyperion-transport", version = "0.8.0" }
-eunomia = { version = "0.14.1" }
+eunomia = { version = "0.14.7", default-features = false, features = ["std", "derive"] }
 tyche-core = "0.8.1"
 horae = { package = "horae-time", version = "0.10.2" }
 # Array substrate + geometry primitives, and portable SIMD.
