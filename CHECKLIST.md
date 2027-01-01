@@ -7,6 +7,8 @@
 
 - [x] [patch] Share the checked cm⁻¹ conversion and use dimensioned ray steps for radiation deposition and primary fluence. Verify analytic slab and invalid-input cases in the solver suite.
 
+- [x] [patch] Verify seven top-level figure digests, including the corrected architecture schematic (#280).
+
 ## Stable release checklist
 
 Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Target 1.0.0. [Backlog item](backlog.md#helios-stable-qualification).

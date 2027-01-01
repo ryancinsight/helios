@@ -13,7 +13,7 @@
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 // Helios runs on the Atlas memory subsystem -- the workspace allocation package.
 // The `bench-replicated` instrument measures Helios inside this process, so the
@@ -22,7 +22,9 @@ use std::path::{Path, PathBuf};
 helios_allocator::install_global_allocator!();
 
 mod bench_replicated;
-mod check_figures;
+mod figures;
+#[cfg(test)]
+mod fixture;
 mod migration_audit;
 mod prebook;
 
@@ -48,8 +50,12 @@ enum Command {
     /// and write a `MANIFEST.json` next to it. The manifest hash is the
     /// byte fingerprint each file currently has on disk; re-running on
     /// unchanged inputs produces byte-identical output (CI evidence chain).
-    Prebook,
-    /// Verify SUMMARY.md + README.md figure links are listed in `FIGURE_SPECS`.
+    Prebook {
+        /// Compare against the committed manifest without writing it.
+        #[arg(long)]
+        check: bool,
+    },
+    /// Verify the SVG inventory, committed manifest and book index links.
     /// Returns exit code 1 on drift so the CI gate fails loudly when the
     /// SSOT contract between figures and book source breaks.
     CheckFigures,
@@ -69,40 +75,10 @@ fn main() -> Result<()> {
         Command::RefreshLegacyAllowlist => migration_audit::refresh_legacy_allowlist(&root),
         Command::BurnMigrationAudit => migration_audit::print_burn_migration_audit(&root),
         Command::RefreshBurnAllowlist => migration_audit::refresh_burn_allowlist(&root),
-        Command::Prebook => run_prebook(&root),
-        Command::CheckFigures => run_check_figures(&root),
+        Command::Prebook { check } => figures::prebook(&root, check),
+        Command::CheckFigures => figures::check(&root),
         Command::BenchReplicated(args) => bench_replicated::run_bench_replicated(&args, &root),
     }
-}
-
-fn run_check_figures(workspace_root: &Path) -> Result<()> {
-    let report = check_figures::run_check_figures(workspace_root)?;
-    let exit_code = check_figures::print_check_figures_report(&report);
-    if exit_code != 0 {
-        std::process::exit(exit_code);
-    }
-    Ok(())
-}
-
-fn run_prebook(workspace_root: &Path) -> Result<()> {
-    let report = prebook::run_prebook(workspace_root)?;
-    println!(
-        "prebook: verified {} figures under {}",
-        report.entries.len(),
-        workspace_root.join("docs/book/figures").display()
-    );
-    for entry in &report.entries {
-        let source = match entry.source_example {
-            Some(e) => format!("{}::{}", e.crate_name, e.example_name),
-            None => "schematic".to_string(),
-        };
-        println!(
-            "  - {:<32} {:>7}B  sha256:{}  ({})",
-            entry.name, entry.bytes, entry.sha256_16, source
-        );
-    }
-    println!("manifest: {}", report.manifest_path.display());
-    Ok(())
 }
 
 fn workspace_root() -> PathBuf {

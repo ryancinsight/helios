@@ -72,10 +72,9 @@ Each chapter links to runnable examples that exercise the described functionalit
 
 ## Figures
 
-The figures linked from the chapter tables of contents are deterministically
-generated SVG assets committed with the chapter text. Each entry names the
-example that the figure mirrors; reproducibility is enforced by the
-`xtask prebook` manifest at `figures/MANIFEST.json`.
+The manifest at `figures/MANIFEST.json` records the byte count and full
+SHA-256 digest of each top-level figure. The book check verifies these
+files and their index links. It does not regenerate plots from examples.
 
 - [Photon transmission vs depth (water, 100 keV)](figures/photon_attenuation_depth.svg)
   — mirrors `helios-physics` example `photon_attenuation`.
