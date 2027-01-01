@@ -3,7 +3,7 @@
 use crate::lipschitz::estimate_lipschitz;
 use helios_math::{NumericElement, Scalar};
 use helios_quantities::HeliosError;
-use mnemosyne_arena::{AlignedVec, ScratchElement};
+use mnemosyne::{AlignedVec, ScratchElement};
 
 /// A dense linear dose-influence matrix `A` (rows = voxels, columns = beamlets):
 /// `dose = A · x`. Row-major.
@@ -202,7 +202,7 @@ pub fn objective_value<T: Scalar + ScratchElement>(
         "objective_value::prescription",
     )?;
     let zero = <T as NumericElement>::ZERO;
-    let mut dose = vec![zero; voxels];
+    let mut dose = AlignedVec::filled(voxels, zero);
     influence.apply_into(x, &mut dose);
     let sum_sq = dose.iter().zip(prescription).fold(zero, |acc, (&di, &pi)| {
         let e = di - pi;
@@ -253,8 +253,8 @@ pub fn optimize_beam_weights<T: Scalar + ScratchElement>(
     }
 
     let mut x = vec![zero; beamlets];
-    let mut dose = vec![zero; voxels];
-    let mut grad = vec![zero; beamlets];
+    let mut dose = AlignedVec::filled(voxels, zero);
+    let mut grad = AlignedVec::filled(beamlets, zero);
     let lipschitz = estimate_lipschitz(influence, &mut x, &mut dose, &mut grad)?;
     if lipschitz > zero && step * lipschitz >= two {
         return Err(HeliosError::InvalidDomainValue {
@@ -271,7 +271,7 @@ pub fn optimize_beam_weights<T: Scalar + ScratchElement>(
             *di -= pi;
         }
         influence.transpose_apply_into(&dose, &mut grad);
-        for (xj, &gj) in x.iter_mut().zip(&grad) {
+        for (xj, &gj) in x.iter_mut().zip(grad.iter()) {
             let next = *xj - step * gj;
             // Preserve NaN rather than laundering it to zero (`NaN < 0` is false).
             *xj = if next < zero { zero } else { next };

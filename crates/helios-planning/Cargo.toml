@@ -2,7 +2,7 @@
 name = "helios-planning"
 description = "Helios inverse treatment planning: fluence-map / beam-weight optimization against dosimetric objectives."
 edition.workspace = true
-version.workspace = true
+version = "0.7.0"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -16,7 +16,7 @@ helios-quantities = { workspace = true }
 # Only the Scalar seam is needed; the geometry vocabulary is not.
 helios-math = { workspace = true }
 # Cache-line-aligned storage for the dense dose-influence matrix.
-mnemosyne-arena = { workspace = true }
+mnemosyne = { workspace = true }
 aequitas = { workspace = true, optional = true }
 asclepius = { workspace = true, optional = true }
 asclepius-coeus = { workspace = true, optional = true }
@@ -38,6 +38,8 @@ autodiff = [
 ]
 
 [dev-dependencies]
+tracing.workspace = true
+tracing-subscriber.workspace = true
 # Examples and benches install the program allocator (ADR 0018).
 helios-allocator = { workspace = true }
 criterion = { workspace = true }

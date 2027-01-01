@@ -1,5 +1,20 @@
 # Helios Gap Audit
 
+## Planning ownership [minor] — #316 and #317
+
+On b87a8ec8 a separate System counter detects a second matrix allocation
+after the input is constructed. The estimator error path reports no provider
+requests. The staged Memory binding now owns a packed matrix of 3 × 57 or
+3 × 64 scalars and releases its original address on a different thread.
+The estimator returns an error for a finite one-element matrix whose squared
+norm overflows. Both scratch releases match and the result allocation is
+reclaimed. The ordinary 32 × 8 case keeps one result and two temporary
+requests independent of 1, 10 or 1,000 iterations.
+
+The staged registry permits local tests. The workspace lock retains older
+transitive versions. Rebuild from published packages before release.
+
+
 ## Radiation segment units
 
 The two deposition paths separately reconstructed voxel attenuation and distance. Both now convert file units at input and pass quantities to the same optical-depth law. The uniform-slab test counts seven non-accumulation roundings per segment after removal of the intermediate centimetre conversion.
