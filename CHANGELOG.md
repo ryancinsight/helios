@@ -7,6 +7,8 @@ under a Breaking subsection.
 
 ## Unreleased
 
+- [patch] Adopt shared Atlas migration rules in xtask. Retain the NumPy exemption and all 13 Burn tokens.
+
 ## [0.4.0] - 2026-12-27
 
 `helios-analysis` and `helios-imaging` are 0.5.0, `helios-quantities` is 0.3.1, and the

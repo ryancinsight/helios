@@ -1,3 +1,7 @@
+## Migration rules
+
+[Atlas #953](https://github.com/ryancinsight/atlas/issues/953) supplies the xtask policy snapshot. Retain the NumPy exemption and all 13 Burn tokens. Existing clean audit output remains byte-identical.
+
 # Helios Gap Audit
 
 ## Radiation segment units
