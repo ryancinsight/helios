@@ -9,6 +9,8 @@ Atlas audited [`b5637053`](https://github.com/ryancinsight/helios/commit/b563705
 - Incoming gates **F02, F07, F08, F09, F10, F11, F12, F13, F14, F18, F21, F22**. Inspect the actual dependency version, source and activated feature before changing a product path.
 - Outgoing gates **F23**. Replay exact HDF5/IEEE and projection/dose acceptance; qualify enabled Asclepius/Coeus planning, target solver and artifact profiles. Carry forward only matching evidence from Helios #239.
 
+- [x] [patch] Verify legacy and Burn audits against the shared Atlas policy and unchanged allowlists.
+
 ## Release checklist
 
 - [ ] Select the next local patch or an existing artifact for evidence-only work. Record the source, resolved crate graph and acceptance target for projection geometry, RITK registration, archive admission and absolute dose.

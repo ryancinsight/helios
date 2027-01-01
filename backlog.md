@@ -1,5 +1,7 @@
 # Helios Backlog (strategic board)
 
+- [patch] Check migration rule updates against [Atlas #953](https://github.com/ryancinsight/atlas/issues/953) before changing allowlists.
+
 [Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
 
 

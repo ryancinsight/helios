@@ -3,50 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BURN_MANIFEST_DEPS: &[&str] = &["burn", "burn-ndarray"];
-
-const BURN_SOURCE_TOKENS: &[&str] = &[
-    "burn::",
-    "burn_ndarray",
-    "AutodiffBackend",
-    "GradientsParams",
-    "TensorData",
-    "Shape::new",
-    "Param<",
-    "Conv1d",
-    "Conv2d",
-    "Conv3d",
-    "BurnPINN",
-    "BurnWave",
-    "burn_wave_equation",
-];
-
-const LEGACY_MANIFEST_DEPS: &[&str] = &[
-    "nalgebra",
-    "nalgebra-sparse",
-    "ndarray",
-    "burn",
-    "burn-ndarray",
-    "tokio",
-    "rayon",
-    "approx",
-    "num-traits",
-    "rustfft",
-];
-
-const LEGACY_SOURCE_TOKENS: &[&str] = &[
-    "nalgebra::",
-    "ndarray::",
-    "burn::",
-    "burn_ndarray",
-    "tokio::",
-    "rayon::",
-    "approx::",
-    "num_traits::",
-    "rustfft::",
-];
-
-const ATLAS_MANIFEST_DEPS: &[&str] = &["moirai", "leto", "hephaestus", "coeus"];
+mod burn;
+use burn::{burn_source_reference_count, BURN_MANIFEST_DEPS};
+mod legacy;
+use legacy::{
+    has_any_manifest_dep, legacy_source_reference_count, ATLAS_MANIFEST_DEPS, LEGACY_MANIFEST_DEPS,
+};
 
 const ALLOWLIST_REL_PATH: &str = "xtask/legacy_surface.allowlist";
 const BURN_ALLOWLIST_REL_PATH: &str = "xtask/burn_surface.allowlist";
@@ -298,7 +260,7 @@ pub(crate) fn scan_legacy_migration_surface(root: &Path) -> Result<LegacyMigrati
         } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
             let text = fs::read_to_string(path)
                 .with_context(|| format!("failed reading {}", path.display()))?;
-            let count = legacy_source_reference_count(&text);
+            let count = legacy_source_reference_count::<true>(&text);
             if count > 0 {
                 source_references.push(SourceReference {
                     path: relative(root, path),
@@ -319,21 +281,6 @@ pub(crate) fn scan_legacy_migration_surface(root: &Path) -> Result<LegacyMigrati
         source_references,
         atlas_manifest_references,
     })
-}
-
-fn legacy_source_reference_count(text: &str) -> usize {
-    LEGACY_SOURCE_TOKENS
-        .iter()
-        .map(|token| {
-            text.match_indices(token)
-                // NumPy's PyO3 facade re-exports ndarray types. It is an FFI
-                // boundary, not a direct legacy-compute dependency.
-                .filter(|(offset, _)| {
-                    *token != "ndarray::" || !text[..*offset].ends_with("numpy::")
-                })
-                .count()
-        })
-        .sum()
 }
 
 pub(crate) fn scan_burn_migration_surface(root: &Path) -> Result<BurnMigrationReport> {
@@ -359,10 +306,7 @@ pub(crate) fn scan_burn_migration_surface(root: &Path) -> Result<BurnMigrationRe
         } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
             let text = fs::read_to_string(path)
                 .with_context(|| format!("failed reading {}", path.display()))?;
-            let count = BURN_SOURCE_TOKENS
-                .iter()
-                .map(|token| text.matches(token).count())
-                .sum::<usize>();
+            let count = burn_source_reference_count(&text);
             if count > 0 {
                 if let Some(crate_name) = crate_name_from_source(root, path) {
                     by_crate
@@ -470,23 +414,6 @@ fn load_allowlist(path: &Path) -> Result<BTreeSet<String>> {
         entries.insert(trimmed.to_owned());
     }
     Ok(entries)
-}
-
-fn has_any_manifest_dep(text: &str, deps: &[&str]) -> bool {
-    text.lines().any(|line| {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with('[') {
-            return false;
-        }
-
-        let Some((raw_key, _)) = trimmed.split_once('=') else {
-            return false;
-        };
-
-        let key = raw_key.trim();
-        deps.iter()
-            .any(|dep| key == *dep || key == format!("{dep}.workspace"))
-    })
 }
 
 fn visit_files(root: &Path, visit: &mut impl FnMut(&Path) -> Result<()>) -> Result<()> {
