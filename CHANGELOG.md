@@ -7,6 +7,8 @@ under a Breaking subsection.
 
 ## Unreleased
 
+- [patch] Check all resolved tensor dependencies in `burn-migration-audit`, including optional and target-specific edges ([Atlas #1038](https://github.com/ryancinsight/atlas/issues/1038)).
+
 - [patch] Verify top-level SVG files and full manifest digests in the book CI command ([#280](https://github.com/ryancinsight/helios/issues/280)). The private manifest field `sha256` replaces `sha256_16`. Run `cargo xtask prebook` to regenerate.
 
 - [patch] Adopt shared Atlas migration rules in xtask. Retain the NumPy exemption and all 13 Burn tokens.

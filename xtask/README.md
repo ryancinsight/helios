@@ -94,7 +94,9 @@ here, and every entry here must be linked from `SUMMARY.md` or
 
 ## Other commands
 
-- `cargo xtask migration-audit` — legacy surface audit (see
+- `cargo xtask burn-migration-audit` checks source tokens and the complete locked tensor dependency graph.
+
+- `cargo xtask legacy-migration-audit` — legacy surface audit (see
   `src/migration_audit.rs`).
 - `cargo xtask refresh-legacy-allowlist` — regenerate
   `xtask/legacy_surface.allowlist`.

@@ -1,5 +1,7 @@
 # Helios Backlog (strategic board)
 
+- [patch] Verify the locked `burn-migration-audit` gate in hosted CI before closing [Atlas #1038](https://github.com/ryancinsight/atlas/issues/1038).
+
 - [patch] Verify top-level SVG files and full manifest digests in the book CI command ([#280](https://github.com/ryancinsight/helios/issues/280)). Follow up separately on chapter coverage and regeneration.
 
 - [patch] Check migration rule updates against [Atlas #953](https://github.com/ryancinsight/atlas/issues/953) before changing allowlists.

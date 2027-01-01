@@ -1,5 +1,7 @@
 ## Migration rules
 
+The `burn-migration-audit` gate now reads all-feature Cargo metadata without a platform filter. The original command passed with a transitive burn-std dependency behind an optional WebAssembly edge. The revised command rejects it and preserves the clean output. See [Atlas #1038](https://github.com/ryancinsight/atlas/issues/1038).
+
 [Atlas #953](https://github.com/ryancinsight/atlas/issues/953) supplies the xtask policy snapshot. Retain the NumPy exemption and all 13 Burn tokens. Existing clean audit output remains byte-identical.
 
 # Helios Gap Audit
