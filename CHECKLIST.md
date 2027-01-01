@@ -11,6 +11,8 @@
 
 ## Stable release checklist
 
+- [x] [patch] Confirm `burn-migration-audit` rejects the optional transitive tensor dependency and passes on the clean locked workspace.
+
 Reviewed basis `e28a0fe335c4`, representative manifest `helios-domain 0.2.1`. Target 1.0.0. [Backlog item](backlog.md#helios-stable-qualification).
 
 - [x] [patch] Run H-HDF5-IEEE against the published 0.6.0 reader. Verify exact canonical bytes and values, datatype rejection for both datasets, and the contiguous read above 64 MiB.

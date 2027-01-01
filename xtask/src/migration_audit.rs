@@ -170,6 +170,7 @@ pub(crate) fn print_burn_migration_audit(root: &Path) -> Result<()> {
         );
     }
 
+    crate::tensor_graph::verify(root)?;
     Ok(())
 }
 
