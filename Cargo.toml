@@ -79,7 +79,7 @@ print_stderr = "deny"
 # ── Internal Helios crates (added as they are created, per architecture_scoping
 #    growth triggers — no speculative empty-crate scaffolding). ──
 helios-quantities = { path = "crates/helios-quantities", version = "0.4.0" }
-helios-allocator = { path = "crates/helios-allocator", version = "0.2.1" }
+helios-allocator = { path = "crates/helios-allocator", version = "0.3.0" }
 helios-math = { path = "crates/helios-math", version = "0.6.0", default-features = false }
 helios-domain = { path = "crates/helios-domain", version = "0.6.0" }
 helios-physics = { path = "crates/helios-physics", version = "0.6.0", default-features = false }

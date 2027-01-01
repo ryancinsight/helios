@@ -7,7 +7,17 @@ under a Breaking subsection.
 
 ## Unreleased
 
-## helios-planning 0.7.0 and helios-allocator 0.2.1 (unreleased)
+## helios-planning 0.7.0 and helios-allocator 0.3.0 (unreleased)
+
+### Breaking
+
+The public allocator re-export and planning scratch bounds now use the
+provider types selected by Memory 0.18.0-alpha.6. A directly imported
+allocator from Memory 0.16 or scratch trait from Arena 0.13 has a different
+Rust type identity. Upgrade both Helios crates together. Import the allocator
+from `helios_allocator` and the scratch trait from the matching Memory
+dependency. Remove direct pins to the prior types. ADR 0018 still assigns
+global allocator installation to the application.
 
 ### Changed
 
