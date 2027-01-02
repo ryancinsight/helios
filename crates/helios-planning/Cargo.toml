@@ -2,7 +2,7 @@
 name = "helios-planning"
 description = "Helios inverse treatment planning: fluence-map / beam-weight optimization against dosimetric objectives."
 edition.workspace = true
-version.workspace = true
+version = "0.7.0"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

@@ -1266,7 +1266,7 @@ dependencies = [
  "iris-viz 0.4.2",
  "leto 0.58.0",
  "melinoe",
- "mnemosyne-memory 0.17.1",
+ "mnemosyne-memory 0.17.2",
  "moirai-parallel 0.15.1",
  "num-bigint",
  "serde",
@@ -1404,14 +1404,14 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "helios-allocator"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
- "mnemosyne-memory 0.16.0",
+ "mnemosyne-memory 0.17.2",
 ]
 
 [[package]]
 name = "helios-analysis"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "aequitas 0.14.4",
  "asclepius",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "helios-domain"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "aequitas 0.14.4",
  "consus-core",
@@ -1448,7 +1448,7 @@ dependencies = [
 
 [[package]]
 name = "helios-gpu"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "aequitas 0.14.4",
  "criterion",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "helios-imaging"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "aequitas 0.14.4",
  "apollo-fft 0.35.1",
@@ -1486,7 +1486,7 @@ dependencies = [
 
 [[package]]
 name = "helios-math"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "eunomia 0.14.8",
  "gaia-mesh 0.17.3",
@@ -1496,7 +1496,7 @@ dependencies = [
 
 [[package]]
 name = "helios-physics"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "aequitas 0.14.4",
  "eunomia 0.14.8",
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "helios-planning"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "aequitas 0.14.4",
  "asclepius",
@@ -1523,12 +1523,12 @@ dependencies = [
  "helios-allocator",
  "helios-math",
  "helios-quantities",
- "mnemosyne-arena 0.13.1",
+ "mnemosyne-arena 0.14.3",
 ]
 
 [[package]]
 name = "helios-python"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "aequitas 0.14.4",
  "helios-physics",
@@ -1539,7 +1539,7 @@ dependencies = [
 
 [[package]]
 name = "helios-quantities"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aequitas 0.14.4",
  "eunomia 0.14.8",
@@ -1551,7 +1551,7 @@ dependencies = [
 
 [[package]]
 name = "helios-simulation"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "aequitas 0.14.4",
  "eunomia 0.14.8",
@@ -1572,7 +1572,7 @@ dependencies = [
 
 [[package]]
 name = "helios-solver"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "aequitas 0.14.4",
  "criterion",
@@ -2335,12 +2335,12 @@ dependencies = [
 
 [[package]]
 name = "mnemosyne-arena"
-version = "0.14.2"
+version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95229ca789b71a8bb13abd874bb53b945053ddab16b0951ee8d3c639b75d9fb8"
+checksum = "40d721e381d35121bcb1d1da05084f9506b408dcd212164852e5bd24bc59b8d8"
 dependencies = [
  "libc",
- "mnemosyne-backend 0.11.1",
+ "mnemosyne-backend 0.11.3",
  "mnemosyne-memory-core 0.9.3",
  "themis-topology",
 ]
@@ -2377,9 +2377,9 @@ dependencies = [
 
 [[package]]
 name = "mnemosyne-backend"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c518897f0766a5fe1a2e01593530280569ec6c0d65d0b6b5bc1aa79d5dbc91e0"
+checksum = "8975915b52b056ffe4d33a17a8d2ee2f56d43293ddedab3f9203033b8064e711"
 dependencies = [
  "libc",
  "mnemosyne-memory-core 0.9.3",
@@ -2441,8 +2441,8 @@ version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0899a7ca72c13e9104950a30764852d7cde31df562c1eaf3087505c28da9c33d"
 dependencies = [
- "mnemosyne-arena 0.14.2",
- "mnemosyne-backend 0.11.1",
+ "mnemosyne-arena 0.14.3",
+ "mnemosyne-backend 0.11.3",
  "mnemosyne-memory-core 0.9.3",
 ]
 
@@ -2474,6 +2474,21 @@ dependencies = [
  "mnemosyne-local 0.13.1",
  "mnemosyne-memory-core 0.8.2",
  "mnemosyne-prof 0.7.0",
+ "themis-topology",
+]
+
+[[package]]
+name = "mnemosyne-heap"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a20444fa55f60abe3e2f0c5e03cd85a95365ef83956c01ee3d0111415781796"
+dependencies = [
+ "melinoe",
+ "mnemosyne-arena 0.14.3",
+ "mnemosyne-backend 0.11.3",
+ "mnemosyne-local 0.14.2",
+ "mnemosyne-memory-core 0.9.3",
+ "mnemosyne-prof 0.8.1",
  "themis-topology",
 ]
 
@@ -2548,8 +2563,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "78fd1b74faf6095adccbf8822655c789fbcda2666306ac50c99b801b781a1937"
 dependencies = [
  "melinoe",
- "mnemosyne-arena 0.14.2",
- "mnemosyne-backend 0.11.1",
+ "mnemosyne-arena 0.14.3",
+ "mnemosyne-backend 0.11.3",
  "mnemosyne-build-util",
  "mnemosyne-decay 0.10.1",
  "mnemosyne-memory-core 0.9.3",
@@ -2619,13 +2634,14 @@ dependencies = [
 
 [[package]]
 name = "mnemosyne-memory"
-version = "0.17.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "567d1b6cb97effa75f1833edd621dbd2e71b73fbae12b84f70fc26dc3a737da5"
+checksum = "667edda2e98566dfd87d95a427417607b81a18bf26fbe6297d7c69ac292d4b4f"
 dependencies = [
- "mnemosyne-arena 0.14.2",
- "mnemosyne-backend 0.11.1",
+ "mnemosyne-arena 0.14.3",
+ "mnemosyne-backend 0.11.3",
  "mnemosyne-decay 0.10.1",
+ "mnemosyne-heap 0.14.2",
  "mnemosyne-local 0.14.2",
  "mnemosyne-memory-core 0.9.3",
  "mnemosyne-prof 0.8.1",
@@ -2800,7 +2816,7 @@ dependencies = [
  "aequitas 0.14.4",
  "bytemuck",
  "libc",
- "mnemosyne-memory 0.17.1",
+ "mnemosyne-memory 0.17.2",
  "moirai-utils 0.14.0",
  "themis-topology",
 ]
@@ -2842,7 +2858,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "244c852359083a6e8f6feb91ec9e1f6cfa17a0916e4e315f8cba49532565c5f0"
 dependencies = [
  "melinoe",
- "mnemosyne-memory 0.17.1",
+ "mnemosyne-memory 0.17.2",
  "moirai-core 0.15.1",
  "moirai-pal 0.15.1",
  "moirai-scheduler 0.15.1",
@@ -3031,7 +3047,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2374b193c28805b1011277c43981b9ef0e105bfb536c4cd14b6c951b7bfc4de9"
 dependencies = [
  "loom",
- "mnemosyne-memory 0.17.1",
+ "mnemosyne-memory 0.17.2",
  "moirai-core 0.15.1",
 ]
 
