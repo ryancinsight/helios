@@ -11,6 +11,7 @@ under a Breaking subsection.
 
 - [minor] helios-allocator 0.3 re-exports the allocator from Mnemosyne Memory 0.17.2. Code naming the allocator directly must use the same Memory line.
 - [minor] helios-planning 0.7 uses the ScratchElement trait from Arena 0.14.3. Update any explicit trait bounds to that Arena line. The optimization algorithm and field layout are unchanged.
+- [minor] helios-python 0.7 uses the matching planning package.
 
 ### Changed
 

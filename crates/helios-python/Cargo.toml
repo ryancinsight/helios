@@ -12,7 +12,7 @@ name = "helios-python"
 # registry-metadata gate caught the regression.
 description = "Thin PyO3 binding surface for Helios radiotherapy planning, imaging, and dosimetry"
 edition.workspace = true
-version.workspace = true
+version = "0.7.0"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

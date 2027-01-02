@@ -83,7 +83,7 @@ jobs:
           "helios-math": "0.6.2",
           "helios-physics": "0.6.2",
           "helios-planning": "0.7.0",
-          "helios-python": "0.6.2",
+          "helios-python": "0.7.0",
           "helios-quantities": "0.4.1",
           "helios-simulation": "0.6.2",
           "helios-solver": "0.6.2"
